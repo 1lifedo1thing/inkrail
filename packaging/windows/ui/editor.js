@@ -35,6 +35,39 @@ export function rollProjection(width,height) {
     scaleX(y){return .88+.12*Math.max(0,Math.min(1,(y+bend)/(2*bend)));}};
 }
 const seg = new Intl.Segmenter();
+// A line break ends both a word and a grapheme. After a space, a printable
+// ASCII character also starts a new grapheme; a combining mark might not.
+function countBoundary(text, index) {
+  if(index===0||index===text.length) return true;
+  const left=text.charCodeAt(index-1), right=text.charCodeAt(index);
+  return left===10 || (left===13&&right!==10) || left===9 ||
+    (left===32&&right>=33&&right<=126);
+}
+function countPassage(text) {
+  const words=text.match(/\S+/gu)?.length??0;
+  let characters=0;
+  if(/^[\x00-\x7f]*$/u.test(text)) characters=text.length-(text.match(/\r\n/g)?.length??0);
+  else for(const _ of seg.segment(text)) characters++;
+  return {words,characters};
+}
+export function createLetterCounter() {
+  let previous='', total={words:0,characters:0};
+  return text=>{
+    if(text===previous) return total;
+    let start=0, end=text.length, oldEnd=previous.length;
+    const common=Math.min(end,oldEnd);
+    while(start<common&&text.charCodeAt(start)===previous.charCodeAt(start)) start++;
+    while(end>start&&oldEnd>start&&text.charCodeAt(end-1)===previous.charCodeAt(oldEnd-1)) {end--;oldEnd--;}
+    // Include both sides of joins, including CR/LF, emoji and combining marks.
+    while(!countBoundary(text,start)||!countBoundary(previous,start)) start--;
+    while(!countBoundary(text,end)||!countBoundary(previous,oldEnd)) {end++;oldEnd++;}
+    const added=countPassage(text.slice(start,end));
+    const removed=start===0&&oldEnd===previous.length?total:countPassage(previous.slice(start,oldEnd));
+    total={words:total.words+added.words-removed.words,characters:total.characters+added.characters-removed.characters};
+    previous=text;
+    return total;
+  };
+}
 const normalizeNewline=s=>s.replace(/\r\n|[\r\u0085\u2028\u2029]/g,'\n');
 function normalized(text,style) {
   let output='',i=0,j=0;
@@ -190,7 +223,8 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   function readSelection() {
     const s=getSelection();
     if(!s?.anchorNode||!node.contains(s.anchorNode)||!node.contains(s.focusNode)) return null;
-    const a=endpoint(s.anchorNode,s.anchorOffset),b=endpoint(s.focusNode,s.focusOffset);
+    const a=endpoint(s.anchorNode,s.anchorOffset);
+    const b=s.isCollapsed?a:endpoint(s.focusNode,s.focusOffset);
     return a===null||b===null?null:[a,b];
   }
   function findPoint(index) {
@@ -201,6 +235,11 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     }
     const l=rendered[lo], line=node.children[lo], offset=Math.min(index,l.end)-l.start;
     const walk=document.createTreeWalker(line,NodeFilter.SHOW_TEXT);
+    // The usual typing position is after the last glyph in the paragraph.
+    if(index===l.end) {
+      const last=walk.lastChild();
+      return last?[last,last.length]:[line,0];
+    }
     let remaining=offset,t;
     while((t=walk.nextNode())) {
       if(t.length>remaining) return [t,remaining];
@@ -214,7 +253,9 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   }
   function writeSelection() {
     if(document.activeElement!==node) return;
-    getSelection()?.setBaseAndExtent(...findPoint(selection[0]),...findPoint(selection[1]));
+    const start=findPoint(selection[0]);
+    if(selection[0]===selection[1]) getSelection()?.collapse(...start);
+    else getSelection()?.setBaseAndExtent(...start,...findPoint(selection[1]));
   }
   function ordered() { return selection[0]<=selection[1]?selection:[selection[1],selection[0]]; }
   function active() {
@@ -841,6 +882,11 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   function onKey(event) {
     if(composing||event.isComposing||event.keyCode===229) return;
     const key=event.key.toLowerCase();
+    // WebKit can delete the empty editor's sole paragraph without sending
+    // beforeinput. Keep its caret host intact for the next real insertion.
+    if(!text.length&&(key==='backspace'||key==='delete')) {
+      event.preventDefault();return;
+    }
     if((event.ctrlKey||event.metaKey)&&!event.altKey) {
       const name=key==='z'?(event.shiftKey?'redo':'undo'):key==='y'?'redo':({b:'bold',i:'italic',u:'underline','\\':'clearFormatting'})[key];
       if(name) { event.preventDefault();event.stopPropagation();command(name);return; }

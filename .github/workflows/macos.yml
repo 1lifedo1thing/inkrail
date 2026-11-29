@@ -112,9 +112,74 @@ jobs:
           compression-level: 0
           overwrite: true
 
+  linux:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install GTK, WebKit and desktop test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev gstreamer1.0-plugins-good rpm desktop-file-utils poppler-utils python3-cryptography xvfb xauth dbus-x11 openbox xdotool wmctrl weston
+      - name: Check storage and export overwrite confirmation
+        run: |
+          dotnet run --project packaging/windows/tests/StorageChecks.csproj -c Release
+          cc -std=c11 -O2 -Wall -Wextra -Werror packaging/linux/tests/chooser-check.c -o "$RUNNER_TEMP/chooser-check" $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0 gio-unix-2.0)
+          xvfb-run -a "$RUNNER_TEMP/chooser-check"
+      - name: Build and verify release packages
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then export INKRAIL_VERSION="$GITHUB_REF_NAME"; fi
+          bash packaging/linux/build.sh
+          desktop-file-validate packaging/linux/inkrail.desktop
+      - name: Test writing, stationery and exports under X11 and Wayland
+        run: |
+          dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-package.sh "dist/Inkrail-Linux-$ARCH.tar.gz"
+          dbus-run-session -- bash packaging/linux/tests/check-wayland.sh "dist/Inkrail-Linux-$ARCH.tar.gz"
+      - name: Launch the installed Debian package and reopen a saved letter
+        run: |
+          sudo apt-get install -y "./dist/Inkrail-Linux-$ARCH.deb"
+          (cd /opt/inkrail && sha256sum --quiet -c files.sha256)
+          dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-installed.sh "$RUNNER_TEMP/saved-data"
+          dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-installed.sh --wayland
+          (cd "$RUNNER_TEMP/saved-data" && find Inkrail -type f -exec sha256sum {} +) > "$RUNNER_TEMP/library.sha256"
+          sudo apt-get install --reinstall -y "./dist/Inkrail-Linux-$ARCH.deb"
+          sudo apt-get purge -y inkrail
+          (cd "$RUNNER_TEMP/saved-data" && sha256sum --quiet -c "$RUNNER_TEMP/library.sha256")
+      - name: Verify the RPM on Fedora
+        run: |
+          docker run --rm -v "$PWD/dist:/packages:ro" -e ARCH fedora:44 bash -ec '
+            dnf -y install "/packages/Inkrail-Linux-$ARCH.rpm"
+            rpm -V inkrail
+            cd /opt/inkrail && sha256sum --quiet -c files.sha256
+            ldd -r libinkrail-gtk.so > /tmp/linked
+            if grep -E "not found|undefined symbol" /tmp/linked; then exit 1; fi
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Inkrail-Linux-${{ matrix.arch }}
+          path: dist/Inkrail-Linux-${{ matrix.arch }}.*
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
   verify:
-    name: Verify all three ZIPs
-    needs: [macos, macos-intel, windows]
+    name: Verify desktop release artifacts
+    needs: [macos, macos-intel, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -124,9 +189,16 @@ jobs:
           path: archives
           merge-multiple: true
       - run: python3 scripts/check-release-zips.py archives
+      - name: Verify both Linux archives and installers
+        run: |
+          for arch in x64 arm64; do
+            python3 packaging/linux/package.py --verify "archives/Inkrail-Linux-$arch.tar.gz" --arch "$arch"
+            test -s "archives/Inkrail-Linux-$arch.deb"
+            test -s "archives/Inkrail-Linux-$arch.rpm"
+          done
 
   release:
-    name: Attach ZIPs to the tagged release
+    name: Attach verified desktop packages to the tagged release
     if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     needs: verify
     runs-on: ubuntu-latest
@@ -141,7 +213,7 @@ jobs:
           pattern: Inkrail-*
           path: archives
           merge-multiple: true
-      - name: Publish ZIPs as release assets
+      - name: Publish desktop release assets
         working-directory: archives
         env:
           GH_TOKEN: ${{ github.token }}
@@ -149,6 +221,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           assets=(Inkrail.zip Inkrail-Windows-x64.zip Inkrail-Windows-arm64.zip)
+          for arch in x64 arm64; do
+            assets+=("Inkrail-Linux-$arch.tar.gz" "Inkrail-Linux-$arch.deb" "Inkrail-Linux-$arch.rpm")
+          done
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber
           else

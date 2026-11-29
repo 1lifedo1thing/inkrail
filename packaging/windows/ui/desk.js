@@ -340,17 +340,41 @@ function embossPath(style) {
 }
 function setEmboss(node, style) {
   if (style === 'makerMark') {
-    node.innerHTML = `<rect class="ink-desk__seal-shadow" width="96" height="96"/>
-      <rect class="ink-desk__seal-highlight" width="96" height="96"/>
-      <rect class="ink-desk__seal-face" width="96" height="96"/>`;
+    // CSS image masks share the same border box on HTML in WebKit and Chromium.
+    node.innerHTML = '<i class="ink-desk__seal-shadow"></i><i class="ink-desk__seal-highlight"></i><i class="ink-desk__seal-face"></i>';
     return;
   }
   const path = embossPath(style);
-  node.innerHTML = [
+  if (!path) { node.replaceChildren(); return; }
+  const layers = [
     ['translate(-.7 -.9)','#4b4434','.9','1.9'],
     ['translate(.72 1)','#fffced','.95','1.2'],
     ['','#645a44','.38','1.1']
   ].map(([tr,stroke,opacity,width]) => `<path d="${path}" transform="${tr}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  node.innerHTML = '<svg viewBox="0 0 96 96" width="96" height="96">'+layers+'</svg>';
+}
+async function printMakerMark(source) {
+  await source.decode();
+  // WebKit's PDF mask compositor can leave a hairline at the mask's edge.
+  // Transfer only the glyph's alpha and its two pressed rims to the sheet.
+  const scale=4, size=96*scale, stamp=canvas(size,size), ctx=stamp.getContext('2d');
+  for(const [dx,dy,color] of [[-.7,-.9,'rgba(75,68,52,.9)'],[.72,1,'rgba(255,252,237,.95)']]) {
+    const rim=canvas(size,size), edge=rim.getContext('2d');
+    edge.scale(scale,scale);
+    edge.drawImage(source,15+dx,20.5+dy,66,55);
+    edge.globalCompositeOperation='destination-out';
+    edge.drawImage(source,15,20.5,66,55);
+    edge.globalCompositeOperation='source-in';
+    edge.fillStyle=color;edge.fillRect(0,0,96,96);
+    ctx.drawImage(rim,0,0);
+  }
+  ctx.scale(scale,scale);
+  ctx.drawImage(coloredMask(source,'rgba(100,90,68,.32)'),15,20.5,66,55);
+  const image=new Image(96,96);
+  image.alt='';
+  image.src=stamp.toDataURL('image/png');
+  await image.decode();
+  return image;
 }
 function embossRim(style, makerImage) {
   const key='emboss-rim-'+style;
@@ -389,12 +413,7 @@ function deskAccentArt(kind){
 }
 
 function capsuleArt(style, trim, lit) {
-  if (style === 'classic') {
-    return `<g class="ink-desk__engraving">
-      <rect x="73" y="17.67" width="14" height="11.67" fill="white" fill-opacity=".34"/>
-      <rect x="73" y="17.17" width="14" height="11.67" fill="var(--engraving-color)"/>
-    </g>`;
-  }
+  if (style === 'classic') return '';
   const textures={brushedSteel:'brushed',champagne:'brushed',walnut:'wood',porcelain:'ceramic',
     midnight:'matte',roseQuartz:'mineral',seaGlass:'frosted',lavender:'enamel',racingGreen:'enamel',
     copper:'hammered',wildflower:'ceramic'};
@@ -518,7 +537,7 @@ function drawPaperGrain(grain,g,prefs,classicImage,feed) {
 }
 
 const railMarkup = '<i></i><span class="ink-desk__margin-stops"></span><i></i>';
-const capsuleMarkup = '<span class="ink-desk__hammer"></span><span class="ink-desk__housing"><i></i><i></i><i></i><svg class="ink-desk__capsule-art" viewBox="0 0 110 46" aria-hidden="true"></svg></span><span class="ink-desk__emitter"></span>';
+const capsuleMarkup = '<span class="ink-desk__hammer"></span><span class="ink-desk__housing"><i></i><i></i><i></i><svg class="ink-desk__capsule-art" viewBox="0 0 110 46" aria-hidden="true"></svg><span class="ink-desk__engraving"></span></span><span class="ink-desk__emitter"></span>';
 export function mountDesk(root, callbacks = {}) {
   const shell = document.createElement('div');
   shell.className = 'ink-desk__shell';
@@ -539,7 +558,7 @@ export function mountDesk(root, callbacks = {}) {
         <div class="ink-desk__substrate" aria-hidden="true">
           <canvas class="ink-desk__grain"></canvas><div class="ink-desk__curl"></div>
           <svg class="ink-desk__lip"><path></path></svg>
-          <svg class="ink-desk__emboss" viewBox="0 0 96 96"></svg>
+          <div class="ink-desk__emboss"></div>
           <canvas class="ink-desk__edge-light"></canvas><canvas class="ink-desk__lamp-tint"></canvas>
         </div>
         <svg class="ink-desk__margin-art" aria-hidden="true"></svg>
@@ -663,7 +682,7 @@ export function mountDesk(root, callbacks = {}) {
     lastTexture=key;
     drawPaperGrain(grain,g,prefs,classicImage,feed);
   }
-  async function printPaper() {
+  async function printPaper({snapshotRasterLayers=false}={}) {
     const settings={...prefs,paperMotion:'sheet'}, width=g.paperWidth;
     const height=Math.max(g.paperHeight, Math.ceil(width*11/8.5));
     const substrate=q('substrate').cloneNode(false);
@@ -680,13 +699,26 @@ export function mountDesk(root, callbacks = {}) {
     if (settings.paperEmbossing && settings.paperEmbossing!=='none') {
       const mark=emboss.cloneNode(true);
       mark.hidden=false;
+      if(snapshotRasterLayers&&settings.paperEmbossing==='makerMark') {
+        if(!makerImage.src) makerImage.src=asset('maker-mark.png');
+        mark.replaceChildren(await printMakerMark(makerImage));
+      }
       css(mark,{'left':Math.max(60,width-77)+'px','top':'77px','transform':'translate(-50%,-50%)'});
       ornaments.append(mark);
     }
     if (['classic','cotton'].includes(settings.paperTexture ?? 'classic') && settings.textureStrength!==0)
       await classicImage.decode();
     drawPaperGrain(texture,{paperWidth:width,paperHeight:height},settings,classicImage,0);
-    substrate.append(texture);
+    if (snapshotRasterLayers) {
+      // WebKitGTK's print backend can omit accelerated canvas layers. Decode
+      // the finished grain before printing; lettering and borders stay vector.
+      const image=new Image();
+      image.className=texture.className;
+      image.alt='';
+      image.src=texture.toDataURL('image/png');
+      await image.decode();
+      substrate.append(image);
+    } else substrate.append(texture);
     return {width,height,substrate,ornaments};
   }
   function motion() {

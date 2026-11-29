@@ -1,0 +1,131 @@
+// Executed inside the packaged WebKit desk with native choosers pointed at a fresh profile.
+const {call} = await import(new URL('bridge.js', document.baseURI).href);
+const query = selector => document.querySelector(selector);
+function check(ok, message) { if (!ok) throw new Error(message); }
+function click(selector) {
+    const button = query(selector);
+    check(button && !button.disabled, 'Unavailable control: ' + selector);
+    button.click();
+}
+async function until(predicate, description) {
+    const deadline = performance.now() + 18000;
+    while (!predicate()) {
+        const failure = query('#notice[open] #notice-text, #panels dialog[open] .ip-error:not([hidden])');
+        if (failure) throw new Error(failure.textContent);
+        if (performance.now() > deadline) throw new Error('Timed out waiting for ' + description);
+        await new Promise(resolve => setTimeout(resolve, 25));
+    }
+}
+const command = name => click('#commands [data-command="' + name + '"]');
+const toolbar = name => click('#desk [data-action="' + name + '"]');
+const formSelector = '.ip-dialog[open] .ip-seal-form';
+const editor = query('#desk .ink-editor');
+function type(text) {
+    editor.focus();
+    const event = new InputEvent('beforeinput', {
+        bubbles: true, cancelable: true, inputType: 'insertText', data: text
+    });
+    editor.dispatchEvent(event);
+    check(event.defaultPrevented, 'Editor did not handle text insertion');
+}
+function field(selector, value, eventName = 'input') {
+    const input = query(selector);
+    check(input, 'Missing field: ' + selector);
+    input.value = value;
+    input.dispatchEvent(new Event(eventName, {bubbles: true}));
+}
+
+const font = await document.fonts.load('bold 20px "Inkrail Courier Prime"');
+check(font.length && font.every(face => face.status === 'loaded'), 'Bundled typeface did not load');
+const sample = await fetch(new URL('assets/key-1.wav', document.baseURI));
+check(sample.ok, 'Native asset handler did not serve the typing sound');
+const audio = new OfflineAudioContext(1, 1, 44100);
+check((await audio.decodeAudioData(await sample.arrayBuffer())).length > 0, 'Typing sound could not be decoded');
+
+command('import');
+await until(() => editor.textContent.includes('Imported on Linux.'), 'native Markdown import');
+command('new');
+await until(() => query('.s-count').textContent === '0', 'empty new letter');
+type('Inkrail on Linux');
+editor.dispatchEvent(new KeyboardEvent('keydown', {key: 'a', ctrlKey: true, bubbles: true, cancelable: true}));
+toolbar('bold');
+toolbar('seal');
+await until(() => query(formSelector), 'seal editor');
+field(formSelector + ' input[type=text]', 'Linux desk');
+const [shape, color] = query(formSelector).querySelectorAll('select');
+shape.value = 'scalloped';
+shape.dispatchEvent(new Event('change'));
+color.value = 'plum';
+color.dispatchEvent(new Event('change'));
+click(formSelector + ' [type=submit]');
+await until(() => !query(formSelector), 'applying seal');
+command('save');
+await until(() => !query('.s-dot.dirty'), 'saved letter');
+const pages = (await call('list', {trash: false})).pages;
+const edited = pages.find(p => p.text === 'Inkrail on Linux');
+const imported = pages.find(p => p.text.includes('Imported on Linux.'));
+check(edited?.formatting?.some(span => span.location === 0 && span.length === edited.text.length && span.emphasis === 1),
+    'Bold formatting was lost');
+check(edited.seal?.text === 'Linux desk' && edited.seal?.color === 'plum' && imported, 'Saved seal or import was lost');
+
+toolbar('night');
+toolbar('focus');
+await until(() => query('#desk .ink-desk__shell[data-focus=true][data-night=true]'), 'night and focus mode');
+toolbar('focus');
+toolbar('settings');
+await until(() => query('#ip-tab-paper[aria-selected=true]'), 'paper settings');
+click('[data-choice-key=paper][data-choice-val=cream]');
+field('[data-bind=marginStyle]', 'botanical', 'change');
+click('#ip-tab-machine');
+click('[data-choice-key=mechanismStyle][data-choice-val=classic]');
+click('#ip-tab-desk');
+field('[data-bind=deskFinish]', 'walnut', 'change');
+click('.ip-dialog[open] .ip-header button');
+await until(() => query('#desk .ink-desk__shell[data-finish=walnut] .ink-desk__margin-art')?.childElementCount,
+    'updated desk finish and printed margin artwork');
+
+command('export');
+command('exportMarkdown');
+command('exportPDF');
+for (const protect of [false, true]) {
+    // File commands are serialized. Reaching this form means the preceding
+    // native file operation finished, including WebKit's asynchronous print.
+    command('exportInteractive');
+    await until(() => query(formSelector), 'interactive export');
+    check(query(formSelector + ' input[type=text]').value === 'Linux desk', 'Seal missing from export form');
+    if (protect) {
+        click(formSelector + ' [name=protectLetter]');
+        field(formSelector + ' [name=password]', 'Inkrail test password');
+        check(query(formSelector + ' [type=submit]').disabled, 'Unconfirmed password was accepted');
+        field(formSelector + ' [name=confirmPassword]', 'Inkrail test password');
+    }
+    click(formSelector + ' [type=submit]');
+    await until(() => !query(formSelector), 'saving interactive HTML');
+}
+
+toolbar('library');
+const rowAction = name => '[data-row-action="' + name + '"][data-page="' + imported.id + '"]';
+await until(() => query(rowAction('trash')), 'imported letter in the box');
+click(rowAction('trash'));
+click('.ip-subdialog[open] [type=submit]');
+await until(() => !query('.ip-subdialog[open]') && !query(rowAction('trash')), 'moving imported letter to trash');
+click('.ip-library-footer > button');
+await until(() => query(rowAction('restore')) && !query(rowAction('restore')).disabled, 'recently deleted letter');
+click(rowAction('restore'));
+await until(() => !query(rowAction('restore')), 'restored imported letter');
+click('.ip-dialog[open] .ip-header button');
+
+toolbar('settings');
+await until(() => query('#ip-tab-storage'), 'storage settings');
+click('#ip-tab-storage');
+click('.ip-storage-actions .ip-emphasis');
+await until(() => query('.ip-path')?.textContent.endsWith('/smoke/library'), 'relocated library');
+click('.ip-dialog[open] .ip-header button');
+
+// Return immediately after editing. Only the normal native close handshake can
+// guarantee this last change reaches the relocated library before process exit.
+editor.focus();
+getSelection().selectAllChildren(editor);
+getSelection().collapseToEnd();
+type('!');
+check(editor.textContent.endsWith('!'), 'Missing last edit before close');

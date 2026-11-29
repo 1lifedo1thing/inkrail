@@ -15,4 +15,6 @@ extras/
 # Local outputs from building and testing the Windows host
 /packaging/windows/**/bin/
 /packaging/windows/**/obj/
+/packaging/linux/host/bin/
+/packaging/linux/host/obj/
 /build/

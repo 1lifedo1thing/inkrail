@@ -2,17 +2,18 @@
 
 [Back to the user guide](../README.md#your-letters)
 
-Inkrail v0.1.2 saves your library locally. **Make it yours → Storage** shows the
+Inkrail saves your library locally. **Make it yours → Storage** shows the
 current folder, including a custom location.
 
 | Platform | Default library folder | Open the current folder |
 | --- | --- | --- |
 | macOS | `~/Library/Application Support/Inkrail/` | **Writing → Show Local Files** |
 | Windows | `%APPDATA%\Inkrail\Library` | **Make it yours → Storage → Show in File Explorer** |
+| Linux | `$XDG_DATA_HOME/Inkrail/Library` (normally `~/.local/share/Inkrail/Library`) | **Make it yours → Storage → Show in file manager** |
 
-To move one letter between Mac and Windows, choose **File → Export Markdown…**
-on Mac. On Windows, press **Alt+F** and choose **Export Markdown…**. Import the saved
-`.md` file with **⌘O** on Mac or **Ctrl+O** on Windows. Markdown preserves
+To move one letter between computers, choose **File → Export Markdown…**
+on Mac. On Windows or Linux, press **Alt+F** and choose **Export Markdown…**. Import the saved
+`.md` file with **⌘O** on Mac or **Ctrl+O** on Windows or Linux. Markdown preserves
 the formatting and a wax seal’s inscription, shape and color when you reimport
 the letter into Inkrail. **Export Text…** saves plain text, including the seal
 inscription. **Export Letter as PDF…** preserves the finished stationery and
@@ -38,6 +39,13 @@ place when it switches folders. Use the new folder for future backups.
 If a copy fails, some files may already be in the destination. Retry with a
 fresh, empty folder. Appearance and sound settings stay on the computer.
 Windows keeps them in `%APPDATA%\Inkrail\preferences.json`.
+
+On Linux the preferences file is beside the default `Library` directory at
+`$XDG_DATA_HOME/Inkrail/preferences.json`. Package upgrades and removal affect
+the application under `/opt/inkrail` and its system launcher. Before starting a
+new Linux profile, you can copy a backup of your existing library into its
+empty `Library` folder. Keep `Letters`, `Recently Deleted`, and any `Recovery`
+directory together. Use Markdown import to add individual letters to an existing library.
 
 ### Bring a Mac library to a new Windows installation
 
@@ -68,7 +76,7 @@ You can choose a library folder in iCloud Drive. iCloud handles syncing
 outside Inkrail. Keep a separate backup and use one Mac at a time to edit
 the library.
 
-## Recover a changed or damaged letter on Mac or Windows
+## Recover a changed or damaged letter
 
 If another app, backup or sync service replaces an open letter, Inkrail checks
 its saved contents before writing. If Inkrail reports that the saved copy
@@ -84,12 +92,12 @@ Recently Deleted. Restore brings the readable copy back to Letters.
 
 ## Recently Deleted keeps letters for 30 days
 
-Open the letter box with **⇧⌘O** on Mac or **Ctrl+Shift+O** on Windows.
+Open the letter box with **⇧⌘O** on Mac or **Ctrl+Shift+O** on Windows or Linux.
 Choose **Recently deleted**, then **Restore** beside the letter within
 30 days of deletion.
 
 After 30 days, Inkrail permanently removes the deleted letter and its matching
-previous saved copy. Both apps check when opening, hourly while running, and before
+previous saved copy. Inkrail checks when opening, hourly while running, and before
 showing Recently Deleted or restoring a letter. If the app is closed at expiry,
 cleanup waits until the next launch.
 

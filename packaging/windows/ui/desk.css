@@ -118,9 +118,10 @@
 .ink-desk__lip { overflow: visible; transform: translateY(.7px); filter: blur(.5px); }
 .ink-desk__lip > path { fill: none; stroke: rgb(255 255 255/.46); stroke-width: 1; }
 .ink-desk__emboss { position: absolute; width: 96px; height: 96px; pointer-events: none; }
+.ink-desk__emboss > i { position: absolute; inset: 0; }
 /* Broad letterfaces retain the grain, with a shadow and a narrow catching edge. */
 .ink-desk__seal-face {
-  fill: rgb(100 90 68 / .32);
+  background: rgb(100 90 68 / .32);
   mask: var(--maker-mark) center / 66px auto no-repeat;
 }
 .ink-desk__seal-shadow,.ink-desk__seal-highlight {
@@ -130,8 +131,8 @@
   mask-repeat: no-repeat;
   mask-composite: subtract;
 }
-.ink-desk__seal-shadow { fill: rgb(75 68 52 / .9); --edge-position: calc(50% - .7px) calc(50% - .9px); }
-.ink-desk__seal-highlight { fill: rgb(255 252 237 / .95); --edge-position: calc(50% + .72px) calc(50% + 1px); }
+.ink-desk__seal-shadow { background: rgb(75 68 52 / .9); --edge-position: calc(50% - .7px) calc(50% - .9px); }
+.ink-desk__seal-highlight { background: rgb(255 252 237 / .95); --edge-position: calc(50% + .72px) calc(50% + 1px); }
 .ink-desk__edge-light { mix-blend-mode: screen; }
 .ink-desk__lamp-tint { mix-blend-mode: multiply; }
 .ink-desk__surface { position: absolute; left: 0; top: 0; width: 100%; height: var(--editor-height); }
@@ -224,7 +225,15 @@
 .ink-desk__capsule[data-style="classic"] .ink-desk__housing > i:nth-child(2) { left: 27px; }
 .ink-desk__capsule[data-style="classic"] .ink-desk__housing > i:nth-child(3) { left: 38px; }
 .ink-desk__capsule-art { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ink-desk__engraving rect { mask: var(--maker-mark) center / contain no-repeat fill-box; }
+.ink-desk__engraving { display: none; }
+.ink-desk__capsule[data-style="classic"] .ink-desk__engraving {
+  display: block; position: absolute; left: 73px; top: 17.17px; width: 14px; height: 11.67px;
+}
+.ink-desk__engraving::before, .ink-desk__engraving::after {
+  content: ""; position: absolute; inset: 0; mask: var(--maker-mark) center / contain no-repeat;
+}
+.ink-desk__engraving::before { transform: translateY(.5px); background: rgb(255 255 255 / .34); }
+.ink-desk__engraving::after { background: var(--engraving-color); }
 .ink-desk__capsule:not([data-style="classic"]) .ink-desk__housing :is(i) { display: none; }
 .ink-desk__capsule:not([data-style="classic"]) .ink-desk__housing::before,
 .ink-desk__capsule:not([data-style="classic"]) .ink-desk__housing::after { display: none; }

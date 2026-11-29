@@ -6,18 +6,84 @@
 <div id="surface" style="position:relative;width:700px;height:500px"></div>
 <pre id="result">Pending</pre>
 <script type="module">
-import { mountEditor } from "./ui/editor.js";
+import * as editorModule from "./ui/editor.js";
 import { mountDesk } from "./ui/desk.js";
 import * as markdown from "./ui/markdown.js";
 import { Keys, sampleURL } from "./ui/audio.js";
 import { choices, mountPanels, normalizeSettings } from "./ui/panels.js";
 
 const { exportMarkdown, exportPlainText, importMarkdown } = markdown;
+const { mountEditor, createLetterCounter } = editorModule;
 const result = document.querySelector("#result");
 function expect(condition, message) {
     if (!condition) throw new Error(message);
 }
+async function checkQueuedClose(fromPanel) {
+    const frame=document.createElement('iframe');
+    const bridge=URL.createObjectURL(new Blob(["export const linuxHost=false; export const call=(op,args)=>window.testRpc(op,args);"], {type:'text/javascript'}));
+    document.body.append(frame);
+    try {
+        const view=frame.contentWindow, doc=frame.contentDocument;
+        doc.body.innerHTML='<main id="desk"></main><div id="panels"></div><dialog id="notice"><p id="notice-text"></p><button id="notice-ok"></button></dialog><div id="commands" hidden></div><div id="boot-message"></div>';
+        const map=doc.createElement('script');map.type='importmap';
+        map.textContent=JSON.stringify({imports:{[new URL('./ui/bridge.js',location.href)]:bridge}});
+        doc.head.append(map);
+        let ready, beginRequest, release, closed;
+        const booted=new Promise(resolve=>{ready=resolve;});
+        const started=new Promise(resolve=>{beginRequest=resolve;});
+        const released=new Promise(resolve=>{release=resolve;});
+        const finished=new Promise(resolve=>{closed=resolve;});
+        const saved=[], selected=[];
+        view.testRpc=async (op,args)=>{
+            if(op==='boot') return {available:true,pages:[{id:'seed',createdAt:new Date().toISOString(),text:'Original'}]};
+            if(op==='windowReady') ready();
+            if(op==='revealStorage'||op==='import') {beginRequest();await released;return {text:'Panel import'};}
+            if(op==='save') saved.push(args);
+            if(op==='settings') selected.push(args.selectedID);
+            if(op==='windowClosed') closed();
+        };
+        const app=doc.createElement('script');app.type='module';app.src=new URL('./ui/app.js',location.href);doc.body.append(app);
+        await booted;
+        const newLetter=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'n',ctrlKey:true,cancelable:true}));
+        if(fromPanel) {
+            doc.querySelector('[data-action="library"]').click();
+            await new Promise(resolve=>setTimeout(resolve,0));
+            const buttons=doc.querySelectorAll('#panels dialog[open] button');
+            Array.from(buttons).find(b=>b.textContent==='Import').click();
+            await started; // The panel is waiting for its chosen file to be read.
+        } else {
+            doc.querySelector('[data-command="revealStorage"]').click();
+            await started;
+            newLetter(); // Accepted behind an outstanding, non-modal native request.
+        }
+        view.dispatchEvent(new view.Event('inkrail-close-request'));
+        doc.querySelector('[data-action="new"]').click(); // Submitted after close began.
+        release();
+        await finished;
+        expect(saved.length===1&&saved[0].text===(fromPanel?'Panel import':'')&&selected.at(-1)===saved[0].id,
+            "Closing lost the accepted "+(fromPanel?'panel import':'New Letter command')+" or admitted a second one.");
+    } finally {frame.remove();URL.revokeObjectURL(bridge);}
+}
 try {
+    if (createLetterCounter) {
+        await checkQueuedClose(false);
+        await checkQueuedClose(true);
+        const count=createLetterCounter(), graphemes=new Intl.Segmenter();
+        function checkCounts(text) {
+            const {words,characters}=count(text);
+            expect(words===(text.trim()?text.trim().split(/\s+/u).length:0) &&
+                characters===Array.from(graphemes.segment(text)).length, "Incorrect counts for "+JSON.stringify(text));
+        }
+        const passage="First\r\nनमस्ते\t家族 👩🏽‍🎨 \u0300é\u0085here 🇮🇳🇨🇦\nLast";
+        for (let i=0;i<=passage.length;i++) {
+            for (const insertion of [" ", "\n", "\r", "\u0301", "\u200d", "🇫🇷"]) {
+                checkCounts(passage);
+                checkCounts(passage.slice(0,i)+insertion+passage.slice(i));
+            }
+            checkCounts(passage.slice(0,i));
+        }
+        checkCounts(""); checkCounts("one\r\ntwo\rthree\nfour");
+    }
     // Older portable archives are still supported by the Store repackaging workflow.
     if (new URLSearchParams(location.search).has('interactive')) {
         const {makeInteractiveLetter} = await import('./ui/interactive-letter.js');
@@ -173,11 +239,29 @@ try {
             try {
                 for (const paperMotion of ["sheet", "roll"]) {
                     desk.update(normalizeSettings({curvedPaper: true, paperMotion, paperTexture: "laid", garden: true, paperEmbossing: "makerMark"}));
-                    const {substrate, ornaments} = await desk.printPaper();
+                    const {substrate, ornaments} = await desk.printPaper({snapshotRasterLayers:true});
                     printRoot.replaceChildren(substrate, ornaments);
                     expect(getComputedStyle(deskRoot.querySelector(".ink-desk__substrate")).clipPath !== "none",
                         "The writing desk lost its curved paper.");
                     const grain = substrate.querySelector(".ink-desk__grain");
+                    if (grain instanceof HTMLImageElement) {
+                        expect(grain.naturalWidth > 0 && grain.naturalHeight > 0, "The PDF paper image was not decoded.");
+                        const imprint=ornaments.querySelector(".ink-desk__emboss img");
+                        expect(imprint?.naturalWidth===384 && imprint.naturalHeight===384, "Lost the print-quality maker’s mark.");
+                        const tile=document.createElement('canvas');
+                        tile.width=tile.height=384;
+                        const ctx=tile.getContext('2d');ctx.drawImage(imprint,0,0);
+                        const pixel=ctx.getImageData(0,0,384,384).data;
+                        let face=false, rim=false;
+                        for(let i=0;i<pixel.length;i+=4){
+                            if(!pixel[i+3]) continue;
+                            const x=i/4%384, y=Math.floor(i/4/384);
+                            expect(x>=56&&x<=328&&y>=77&&y<=307, "PDF mark has ink outside its bevel.");
+                            if(pixel[i+3]>60&&pixel[i+3]<100) face=true;
+                            if(pixel[i+3]>150) rim=true;
+                        }
+                        expect(face&&rim, "The PDF maker’s mark lost its face or relief.");
+                    }
                     expect(grain && [substrate, grain, ornaments].every(layer => getComputedStyle(layer).clipPath === "none") &&
                         !substrate.querySelector(".ink-desk__curl, .ink-desk__lip"), "The PDF inherited the desk's curved edges.");
                     expect(ornaments.querySelector(".ink-desk__margin-art, .ink-desk__garden") && ornaments.querySelector(".ink-desk__emboss"),
@@ -267,6 +351,16 @@ try {
         getSelection().removeAllRanges();
         getSelection().addRange(caret);
     }
+    loadAtEnd("");
+    for (const key of ["Backspace", "Delete"]) {
+        editor.element.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles:true, cancelable:true}));
+        input(key === "Backspace" ? "deleteContentBackward" : "deleteContentForward");
+        expect(editor.element.querySelector(".ink-line br") && editor.snapshot().text === "", "Lost the empty letter after " + key);
+    }
+    input("insertText", "📝");
+    input("deleteContentBackward");
+    input("insertText", "Next");
+    expect(editor.snapshot().text === "Next", "Could not type again after erasing the last grapheme.");
     for (const [paperMotion, width, size, wornInk] of [["sheet", 472, 18, false], ["roll", 621, 21, true]]) {
         surface.style.width = width + "px";
         editor.applySettings({paperMotion, writingFont: "menlo", fontSize: size, wornInk});

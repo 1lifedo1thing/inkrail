@@ -1,0 +1,21 @@
+Inkrail for Linux
+
+Extract the entire archive into a fresh folder and run ./inkrail from a desktop
+session. To check the extracted files, run sha256sum -c files.sha256 here.
+The .NET runtime, editor, fonts, sounds, and artwork are included.
+
+You need a 64-bit Linux system with glibc 2.39+, GTK 3, WebKitGTK 4.1 (2.40 or newer)
+and GStreamer for audio. The .deb and .rpm editions install the desktop launcher
+and request the system dependencies. On Ubuntu 24.04 or Debian 13, portable
+archive users can install libwebkit2gtk-4.1-0 and gstreamer1.0-plugins-good.
+On Fedora, install webkit2gtk4.1 and gstreamer1-plugins-good.
+
+Inkrail saves to $XDG_DATA_HOME/Inkrail (normally ~/.local/share/Inkrail).
+Your letters live in Library/Letters, separate from the application.
+Back up the Library folder, including Recently Deleted and Recovery. To move it,
+open Make it yours → Storage and choose a new empty folder. To update a portable
+copy, close Inkrail and extract the new archive into a fresh application folder.
+
+Ctrl+N starts a letter. Ctrl+O imports text or Markdown. Ctrl+, opens settings.
+Alt+F opens the writing menu, including PDF, text, Markdown, and interactive
+HTML export. Ctrl+Shift+O opens the letter box.

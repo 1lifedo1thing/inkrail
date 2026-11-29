@@ -1,19 +1,19 @@
-# Inkrail v0.1.2 development notes
+# Inkrail development notes
 
 [Back to the user guide](../README.md)
 
-These instructions use the v0.1.2 source tree. The Mac app uses Swift. The Windows x64 and ARM64 builds share the same .NET host, WebView2 editor and fonts. All three builds package the artwork and typewriter recordings in `Sources/Inkrail/Resources`.
+The Mac app uses Swift. The Windows x64 and ARM64 builds share the same .NET host, WebView2 editor and fonts. Linux uses GTK 3 and WebKitGTK with the same desk and .NET storage code as Windows. All builds package the artwork and typewriter recordings in `Sources/Inkrail/Resources`.
 
 ## Start on your Mac
 
-The v0.1.2 build script produces one ad-hoc signed, unnotarized `Inkrail.app` with Intel (`x86_64`) and Apple silicon (`arm64`) slices. macOS runs the native slice automatically.
+The build script produces one ad-hoc signed, unnotarized `Inkrail.app` with Intel (`x86_64`) and Apple silicon (`arm64`) slices. macOS runs the native slice automatically.
 
 To build from source, you need **macOS 13 or later** and **Apple's Swift 5.9+ developer toolchain**
 (Xcode 15+ or a sufficiently recent Command Line Tools installation).
 No Python, Node, package service, account, API key, or paid developer account
 is required to build and run locally.
 
-1. In the v0.1.2 source tree, open the folder containing `Package.swift`.
+1. Open the source folder containing `Package.swift`.
 2. Double-click **Launch.command**. It builds a native `.app` and opens it.
 3. The resulting **dist/Inkrail.app** can be dragged into Applications.
 
@@ -58,9 +58,11 @@ Both ZIPs contain `Inkrail.exe`, its .NET runtime and WebView2 loader, the compl
 
 ## Run the tests
 
-From the v0.1.2 source root on macOS, run `swift test` for the core models,
-preferences and storage. Run `bash scripts/check-storage-model.sh` for autosave,
-recovery and native editing. Run `bash scripts/check-letter-pdf.sh` to check
+From the repository root on macOS with Xcode selected, run `swift test` for the
+core models, preferences and storage. If a Command Line Tools installation
+reports a missing `XCTest` module, use the full Xcode toolchain for this suite.
+The standalone `bash scripts/check-storage-model.sh` checks autosave, recovery
+and native editing with the Command Line Tools. Run `bash scripts/check-letter-pdf.sh` to check
 line wrapping, pagination and seal placement in the native PDF renderer.
 Run `bash scripts/check-interactive-letter.sh` to generate sample HTML letters
 in `.build/interactive-letter-check/` and check the seal, stationery, text
@@ -78,17 +80,50 @@ the passphrase. Successful decryption starts the opening animation.
 On Windows, run `dotnet run --project packaging/windows/tests/StorageChecks.csproj --configuration Release`
 to check the library and upgrade paths.
 
+## Build on Linux
+
+Build on Ubuntu 24.04 on an x86-64 or ARM64 machine with the .NET 10 SDK. From the repository root:
+
+```bash
+sudo apt-get install build-essential pkg-config python3 libwebkit2gtk-4.1-dev rpm
+bash packaging/linux/build.sh
+```
+
+The build writes a portable archive, Debian package, and RPM for the host CPU to `dist/`. Set `INKRAIL_VERSION` to stamp a release version, such as `0.2.0`. Otherwise the build uses the last reachable release tag. GTK 3, WebKitGTK 4.1 (2.40+), GStreamer, and a graphical session are required to run the desk. See the bundled `START-HERE.txt` for portable installation.
+
+The GTK host serves the shared editor and media from a private URI scheme. It uses a per-launch token for native requests, GTK file choosers, and WebKit's print-to-file backend for PDFs. Saves and library operations run off the GTK main thread. System packages install under `/opt/inkrail` and register a desktop entry.
+
+To run the packaged editor checks on a headless Linux machine:
+
+```bash
+sudo apt-get install xvfb xauth dbus-x11 poppler-utils gstreamer1.0-plugins-good python3-cryptography weston
+dotnet run --project packaging/windows/tests/StorageChecks.csproj -c Release
+dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-package.sh dist/Inkrail-Linux-x64.tar.gz
+dbus-run-session -- bash packaging/linux/tests/check-wayland.sh dist/Inkrail-Linux-x64.tar.gz
+```
+
+Use the arm64 archive on ARM64. The test drives the actual desk with a fresh profile and verifies its saved letters and exported files.
+
+After installing the matching `.deb`, install `openbox`, `wmctrl`, and `xdotool` to check real keyboard input and save on close. These commands use temporary profiles.
+
+```bash
+dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-installed.sh
+dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-installed.sh --wayland
+```
+
 ## GitHub release files
 
-The **Build and release Inkrail** workflow builds and verifies three ZIPs for v0.1.2.
+The **Build and release Inkrail** workflow builds and verifies the following packages.
 
 | Release asset | Target |
 | --- | --- |
 | `Inkrail.zip` | Intel and Apple silicon Macs running macOS 13 Ventura or later |
 | `Inkrail-Windows-x64.zip` | Windows on Intel or AMD x64 |
 | `Inkrail-Windows-arm64.zip` | Windows on ARM64 |
+| `Inkrail-Linux-x64.{tar.gz,deb,rpm}` | x86-64 Linux |
+| `Inkrail-Linux-arm64.{tar.gz,deb,rpm}` | ARM64 Linux |
 
-Pull requests and branch pushes produce downloadable workflow artifacts. To publish, push a `v`-prefixed tag on the release commit, for example `git tag v0.2.0` followed by `git push origin v0.2.0`. Once the native checks and archive verification pass, the workflow attaches all three ZIPs directly to that tag’s GitHub Release. It creates the release if needed. Re-running the workflow for the same tag replaces its three ZIP assets.
+Pull requests and branch pushes produce downloadable workflow artifacts. To publish, push a `v`-prefixed tag on the release commit, for example `git tag v0.2.0` followed by `git push origin v0.2.0`. Once the native checks and archive verification pass, the workflow attaches the packages directly to that tag’s GitHub Release. It creates the release if needed. Re-running the workflow for the same tag replaces the corresponding release assets.
 
 The **Build Inkrail MSIX** workflow separately creates a Microsoft Store package from an x64 release ZIP. It verifies the file manifest and also applies the editor and sound updates when packaging the older Go-based Windows ZIP. The Store manifest requests `unvirtualizedResources` so letters under AppData survive uninstall. Include that purpose when submitting the restricted capability to Partner Center.
 
@@ -100,7 +135,7 @@ directly in both library folders.
 
 ## Make it yours
 
-Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows. Settings are arranged in seven tabs.
+Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows and Linux. Settings are arranged in seven tabs.
 
 | Tab | Choices |
 | --- | --- |
@@ -110,7 +145,7 @@ Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows. Settings a
 | Desk | Six finishes, paired desk lamps or small decorative objects, Leather study/Walnut study/Warm oak scenes, and wider paper in Focus Mode |
 | Sound | Classic, Soft, Royal, Vintage, Portable or Electric, plus mute, volume and a preview button |
 | Light | Night writing, lamp intensity and warmth, with a live preview |
-| Storage | Current letters folder, Show in Finder or File Explorer, and Change Location to a new or empty folder |
+| Storage | Current letters folder, Open in the system file manager, and Change Location to a new or empty folder |
 
 Paper textures are **Classic**, **Smooth**, **Laid** and **Cotton**. Use
 **Texture detail** to adjust the surface where applicable. Embossing offers
@@ -126,7 +161,7 @@ and Windows icon.
 The typefaces are **Courier**, **American Typewriter**, **Menlo**, **Georgia**,
 **Courier New**, **Typewriter Light**, **Typewriter Condensed** and **Monaco**.
 The Mac app uses American Typewriter's Light and Condensed faces when installed.
-Windows bundles Courier Prime for the Courier choice. Both apps use local fallbacks
+Windows and Linux bundle Courier Prime for the Courier choice. Inkrail uses local fallbacks
 when a face is unavailable. For example, Windows can use Consolas for Menlo or
 Lucida Console for Monaco. The editor, placeholder and previews use the same
 selected face. A PDF uses the current writing width, type, ink and paper.
@@ -165,7 +200,7 @@ detail and **Maker’s mark** at **70%** relief, with **Margin style** set to
 **None**. The slider is **Walnut** with a matching
 **Brass** rail. **Classic** sounds start at **55%** volume. Turning on night
 writing lights the lamp at **85%** intensity and **55%** warmth. The default
-writing font is **Courier** on Mac and **Courier Prime** on Windows.
+writing font is **Courier** on Mac and **Courier Prime** on Windows and Linux.
 
 ## Desk finishes and wider Focus Mode
 

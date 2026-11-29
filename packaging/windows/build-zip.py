@@ -5,13 +5,15 @@ import hashlib
 import os
 from pathlib import Path
 import struct
+import sys
 from tempfile import NamedTemporaryFile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-RESOURCES = ROOT / "Sources/Inkrail/Resources"
+sys.path.insert(0, str(HERE.parent))
+from desk_payload import desk_files
+
 MACHINES = {"x64": 0x8664, "arm64": 0xAA64}
 
 
@@ -33,18 +35,7 @@ def package_files(host_dir):
     for path in sorted(host_dir.rglob("*")):
         if path.is_file() and path.suffix.lower() not in {".pdb", ".xml"}:
             yield path.relative_to(host_dir).as_posix(), path
-    # Both Windows builds ship the same editor, fonts, artwork and recordings.
-    for folder in ("ui", "notices"):
-        for path in sorted((HERE / folder).rglob("*")):
-            if path.is_file() and not path.name.startswith("."):
-                yield path.relative_to(HERE).as_posix(), path
-    for path in sorted(RESOURCES.iterdir()):
-        if path.suffix in {".png", ".wav", ".mp3"}:
-            yield "ui/assets/" + path.name, path
-    for template in ("InteractiveLetter.html", "ProtectedInteractiveLetter.html"):
-        yield "ui/assets/" + template, RESOURCES / template
-    yield "notices/Sound-Credits.txt", RESOURCES / "Sound-Credits.txt"
-    yield "LICENSE.txt", ROOT / "LICENSE"
+    yield from desk_files()
     for name in ("START-HERE.txt", "Check-Inkrail.ps1"):
         yield name, HERE / name
 

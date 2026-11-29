@@ -3,7 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 if [[ "$(uname -s)" != "Darwin" ]]; then
-    echo "Inkrail's desktop app must be built on macOS. Core tests can run elsewhere with: swift test" >&2
+    echo "Build the Mac app on macOS. For the Linux app, run bash packaging/linux/build.sh on Linux." >&2
     exit 1
 fi
 if ! xcrun --sdk macosx --find swift >/dev/null 2>&1; then
