@@ -124,10 +124,14 @@ internal sealed class Library
         }
     }
 
-    // Synchronize cooperating Inkrail processes across both Windows architectures.
+    private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    // Keep the Windows mutex name compatible with previously released hosts.
     private static IDisposable LockPath(string location)
     {
-        string key = Hash(Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(location).ToUpperInvariant()))!;
+        string name = Path.TrimEndingDirectorySeparator(location);
+        string key = Hash(Encoding.UTF8.GetBytes(OperatingSystem.IsWindows() ? name.ToUpperInvariant() : name))!;
         var mutex = new Mutex(false, "Inkrail-Library-" + key);
         try
         {
@@ -497,7 +501,7 @@ internal sealed class Library
         string? saved = current == null ? null : ReadObject(current)["libraryLocation"]?.GetValue<string>();
         string root = string.IsNullOrEmpty(saved) ? Path.Combine(profile, "Library") : Path.GetFullPath(saved);
         if (!string.Equals(Path.TrimEndingDirectorySeparator(root), Path.TrimEndingDirectorySeparator(Location),
-            StringComparison.OrdinalIgnoreCase))
+            PathComparison))
             throw new IOException("Another copy of Inkrail changed the library folder. Export pending edits and reopen Inkrail.");
     }
 
@@ -512,8 +516,8 @@ internal sealed class Library
         string source = Path.TrimEndingDirectorySeparator(PhysicalDirectory(new DirectoryInfo(Location)));
         string targetRoot = Path.TrimEndingDirectorySeparator(PhysicalDirectory(new DirectoryInfo(destination)));
         static string Prefix(string folder) => Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar;
-        if (Prefix(source).StartsWith(Prefix(targetRoot), StringComparison.OrdinalIgnoreCase) ||
-            Prefix(targetRoot).StartsWith(Prefix(source), StringComparison.OrdinalIgnoreCase))
+        if (Prefix(source).StartsWith(Prefix(targetRoot), PathComparison) ||
+            Prefix(targetRoot).StartsWith(Prefix(source), PathComparison))
             throw new IOException("Choose a folder outside the current library.");
         if (Directory.EnumerateFileSystemEntries(targetRoot).Any()) throw new IOException("Choose an empty destination folder.");
 
@@ -539,8 +543,9 @@ internal sealed class Library
             probe.Flush(true);
         }
         var next = (JsonObject)settings.DeepClone();
-        next["libraryLocation"] = destination;
+        // Future saves must use the same folder we just copied and verified.
+        next["libraryLocation"] = targetRoot;
         CommitSettings(next);
-        Location = destination;
+        Location = targetRoot;
     }
 }

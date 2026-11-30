@@ -210,7 +210,7 @@ h1 em { font-style: italic; }
 .guide-top h2 { font-size: clamp(58px, 6.3vw, 88px); line-height: 1.02; margin: 0; }
 .guide-top h2 em { color: #758675; }
 .guide-top > p { color: #737f70; font-size: 14px; line-height: 1.8; max-width: 278px; margin-bottom: 6px; }
-.steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px; }
+.steps-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 13px; }
 .step-card { display: flex; flex-direction: column; align-items: start; min-height: 340px; padding: 29px 27px 26px; border: 1px solid #d1d5c4; background: #f7f3e6; border-radius: 3px; }
 .step-number { font-size: 23px; color: #798977; letter-spacing: .08em; margin-bottom: 62px; }
 .step-number span { font-size: 12px; }
@@ -325,6 +325,7 @@ kbd { font-family: var(--type); font-size: .92em; white-space: nowrap; }
   .feature-art-materials > span:not(.material-note) { width: 45px; height: 78px; }
   .film-grid { gap: 35px; }
   .steps-grid { grid-template-columns: repeat(2,1fr); }
+  .steps-grid .step-card:last-child { grid-column: 1 / -1; }
   .step-card { min-height: 305px; }
   .step-number { margin-bottom: 35px; }
   .privacy-grid { gap: 40px; }

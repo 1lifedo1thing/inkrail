@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Inkrail
+GenericName=Writing Desk
+Comment=Write and seal letters on an offline typewriter desk
+Exec=inkrail
+Icon=inkrail
+Terminal=false
+Categories=Office;WordProcessor;
+Keywords=typewriter;writing;letters;Markdown;

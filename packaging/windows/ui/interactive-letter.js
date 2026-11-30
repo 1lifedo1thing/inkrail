@@ -69,7 +69,7 @@ async function base64Asset(name) {
 
 export async function protectInteractiveLetter(template, html, password) {
   if (typeof password !== 'string' || !password.length) throw new Error('Enter a password for this letter.');
-  if (!crypto.subtle) throw new Error('This browser cannot encrypt the letter. Update Microsoft Edge WebView2 and try again.');
+  if (!crypto.subtle) throw new Error('This browser cannot encrypt the letter. Update the system web engine and try again.');
   const slot = '__INKRAIL_ENCRYPTED__';
   if (template.split(slot).length !== 2) throw new Error('The protected letter template is incomplete.');
 

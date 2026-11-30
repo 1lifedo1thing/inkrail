@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Run in a Linux desktop session (use dbus-run-session and Xvfb for CI).
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+archive=$(realpath "${1:?Pass the portable Linux archive}")
+name=$(basename "$archive" .tar.gz)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+tar -xzf "$archive" -C "$work"
+app=$work/$name
+(cd "$app" && sha256sum --quiet -c files.sha256)
+cp "$here/desk-smoke.js" "$app/linux-smoke.js"
+timeout 120 "$app/inkrail" --smoke --data "$work/profile"
+proof=$work/profile/smoke
+pdftotext "$proof/export.pdf" "$work/print.txt"
+grep -Fq 'Inkrail on Linux' "$work/print.txt"
+LC_ALL=C pdfinfo "$proof/export.pdf" > "$work/pdf-info"
+pdftoppm -scale-to 480 -singlefile "$proof/export.pdf" "$work/paper"
+/usr/bin/python3 - "$work" <<'PY'
+from base64 import b64decode
+from hashlib import pbkdf2_hmac
+import json
+import re
+import sys
+from pathlib import Path
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+work = Path(sys.argv[1])
+profile = work / "profile"
+proof = profile / "smoke"
+settings = json.loads((profile / "preferences.json").read_bytes())
+library = Path(settings["libraryLocation"])
+assert library == proof / "library", settings
+assert settings["preferences"]["nightMode"] is True, settings
+for key, expected in (("paper", "cream"), ("marginStyle", "botanical"),
+                      ("mechanismStyle", "classic"), ("deskFinish", "walnut")):
+    assert settings["preferences"][key] == expected, (key, settings)
+letter = json.loads((library / "Letters" / (settings["selectedID"] + ".json")).read_bytes())
+assert letter["text"] == "Inkrail on Linux!", letter
+assert letter["formatting"] and letter["seal"]["text"] == "Linux desk", letter
+for ext in ("txt", "md", "html"):
+    assert "Inkrail on Linux" in (proof / f"export.{ext}").read_text(), ext
+protected = (proof / "export-protected.html").read_text()
+assert "Inkrail on Linux" not in protected
+encrypted = json.loads(re.search(r'<script type="application/json" id="encrypted-letter">(.*?)</script>', protected).group(1))
+key = pbkdf2_hmac("sha256", b"Inkrail test password", b64decode(encrypted["salt"]), 600000, 32)
+clear = AESGCM(key).decrypt(b64decode(encrypted["iv"]), b64decode(encrypted["ciphertext"]), None)
+assert clear == (proof / "export.html").read_bytes(), "Protected and unprotected letters differ"
+info = (work / "pdf-info").read_text()
+assert re.search(r"^Pages:\s+1$", info, re.M) and re.search(r"^Page size:\s+540 x 699 pts", info, re.M), info
+with (work / "paper.ppm").open("rb") as image:
+    assert image.readline().strip() == b"P6"
+    width, height = map(int, image.readline().split())
+    assert image.readline().strip() == b"255"
+    pixels = image.read()
+assert len(pixels) == width * height * 3
+# Sample the middle of the sheet, away from the letter and decorative margins.
+# This catches solid-black GPU print output and missing (plain white) stationery.
+paper = [pixels[(y*width+x)*3:(y*width+x)*3+3]
+         for y in range(height//3, height*2//3, 3) for x in range(width//3, width*2//3, 3)]
+assert sum(r > 150 and r-g > 3 and g-b > 8 for r,g,b in paper) > len(paper)*0.9, "Missing cream paper"
+assert len(set(paper)) > 20, "Missing paper texture"
+print("Verified Linux editor, save on close, stationery, and interactive exports.")
+PY

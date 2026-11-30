@@ -380,7 +380,7 @@ export function mountPanels(root, callbacks = {}) {
         const change=button('Change Location…', e=>run('changeStorage',undefined,undefined,e.currentTarget),'ip-emphasis');
         change.disabled=!storage.available;
         nodes=[card('A home for your letters','Choose where Inkrail keeps your writing.',el('strong','ip-path-label','Letters folder'),path,
-          append(el('div','ip-storage-actions'),change,button('Show in File Explorer',e=>run('revealStorage',undefined,undefined,e.currentTarget))),
+          append(el('div','ip-storage-actions'),change,button(callbacks.linuxHost?'Show in file manager':'Show in File Explorer',e=>run('revealStorage',undefined,undefined,e.currentTarget))),
           note('Choose a new or empty folder. Your letters, recently deleted letters and backups are copied there before future saves switch to the new location.'),
           note('Your previous folder stays intact as a safety copy. It will no longer receive changes.')),
           !storage.available&&card('Letters folder unavailable',null,note('Reconnect the drive or put the folder back, then reopen Inkrail. Export any unsaved writing before closing the app.')),
@@ -430,7 +430,7 @@ export function mountPanels(root, callbacks = {}) {
         if (focus) btn.focus();
       }
     }
-    footer.firstElementChild.textContent=tab==='storage'?'Your letters · Your chosen folder':'Saved on this PC · Applies to your writing desk';
+    footer.firstElementChild.textContent=tab==='storage'?'Your letters · Your chosen folder':(callbacks.linuxHost?'Saved on this device':'Saved on this PC')+' · Applies to your writing desk';
     clearError();
     body.scrollTop=0;
     renderSettingsBody();

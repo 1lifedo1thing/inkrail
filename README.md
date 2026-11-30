@@ -2,11 +2,11 @@
   <img src="Sources/Inkrail/Resources/AppIcon.png" width="88" alt="Inkrail icon" />
   <h1>Inkrail</h1>
   <p><em>Paper, ink, and a little room to write.</em></p>
-  <p>A quiet, offline writing desk for Mac and Windows. No accounts or subscriptions.</p>
-  <p><a href="https://github.com/Aaryanverma/inkrail/releases">Mac and Windows downloads</a> · <a href="https://apps.microsoft.com/detail/9nq2fds73hpz">Get it for Windows on the Microsoft Store</a></p>
+  <p>An offline typewriter for letters worth keeping. Write on textured paper and, when the words feel right, press your initials into wax.</p>
+  <p><a href="#install">Install Inkrail</a> · <a href="#build-from-source">Build from source</a> · <a href="https://aaryanverma.github.io/inkrail/">Project website</a></p>
 </div>
 
-🎥 Watch the macOS demo ↓
+Watch the demo ↓
 <p align="center">
   <a href="https://youtu.be/oanl6tyIvMo">
     <img src="screenshots/inkrail-light-mode.png" alt="Watch the Inkrail macOS demo" width="760">
@@ -14,7 +14,7 @@
 </p>
 
 <details>
-  <summary>📸 View macOS screenshots</summary>
+  <summary>📸 View Gallery</summary>
 
 | Light mode | Night writing |
 | --- | --- |
@@ -46,24 +46,13 @@
 
 </details>
 
-## Make yourself at home
-
-Textured paper. A small moving typewriter. Warm lamps and optional mechanical
-sounds. Open **Make it yours** to choose your paper, typeface, ink and desk.
-On a fresh desk, the Walnut carriage runs on a brass rail. The ivory paper roll uses Classic texture at 70% detail and **Maker’s mark**, the carriage’s initials pressed into the sheet at 70% relief.
-You can change the mark or its relief under **Paper → Embossing**.
-Under **Paper → Paper surface → Margin style**, choose Botanical sprigs, Ledger rules, Art Deco diamonds
-or Celestial constellations. Choose **None** for a plain edge.
-**Focus Mode** clears the desk decorations. When the window has room, **Desk → Wider paper in Focus Mode** also widens the sheet.
-In **Top** mode, the capsule and rail move below the visible writing when you
-edit an earlier paragraph.
-
 ## Install
+
+Inkrail is free and works offline without an account. Download the app for Mac or Windows, or follow the Linux setup instructions below. [Browse downloads](https://github.com/Aaryanverma/inkrail/releases)
 
 ### macOS
 
-Inkrail v0.1.2 runs natively on Intel and Apple silicon Macs with **macOS 13 Ventura or later**. Choose the universal `Inkrail.zip` from the [GitHub releases](https://github.com/Aaryanverma/inkrail/releases), unzip it, and drag **Inkrail.app** into **Applications**.
-To check the architecture, select the app in Finder and press **⌘I**. Finder shows **Application (Universal)** under **Kind**.
+Download the universal `Inkrail.zip`, unzip it, and drag **Inkrail.app** into **Applications**. The same app runs on Intel and Apple silicon Macs with **macOS 13 Ventura or later**. [Mac download](https://github.com/Aaryanverma/inkrail/releases)
 
 macOS may block this unnotarized build the first time you open it.
 
@@ -76,7 +65,7 @@ app once, then go to **System Settings → Privacy & Security** and choose
 
 ### Windows
 
-Get Inkrail from the [Microsoft Store](https://apps.microsoft.com/detail/9nq2fds73hpz) or choose a portable ZIP from the [GitHub releases](https://github.com/Aaryanverma/inkrail/releases). Check **Settings → System → About → System type** to find your PC’s architecture.
+Install Inkrail from the Microsoft Store, or choose a portable ZIP from GitHub. For the ZIP, check **Settings → System → About → System type** to find your processor. [Microsoft Store](https://apps.microsoft.com/detail/9nq2fds73hpz) · [Portable downloads](https://github.com/Aaryanverma/inkrail/releases)
 
 | PC processor | Portable ZIP |
 | --- | --- |
@@ -86,22 +75,35 @@ Get Inkrail from the [Microsoft Store](https://apps.microsoft.com/detail/9nq2fds
 Choose **Extract All** and open **Inkrail.exe** in the extracted folder. Keep the folder together if you move the app.
 If Inkrail asks for the Microsoft Edge WebView2 Evergreen Runtime, install it and reopen the app. [Get WebView2 from Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/)
 
+### Linux
+
+For a development build, use this checkout or download the `Inkrail-Linux-x64` or `Inkrail-Linux-arm64` artifact from a successful workflow run that includes Linux. Unzip the workflow artifact first. The workflow also attaches these packages to GitHub Releases for `v`-prefixed release tags. [Linux build instructions](docs/DEVELOPMENT.md#build-on-linux) · [Build and release workflow](https://github.com/Aaryanverma/inkrail/actions/workflows/macos.yml)
+
+Run the command from the folder containing the package. Use `x64` for Intel or AMD and replace it with `arm64` for ARM64.
+
+| Desktop | Install or run the x64 build |
+| --- | --- |
+| Ubuntu 24.04 or Debian 13 | `sudo apt install ./Inkrail-Linux-x64.deb` |
+| Fedora | `sudo dnf install ./Inkrail-Linux-x64.rpm` |
+| Portable archive | Extract `Inkrail-Linux-x64.tar.gz`, open the extracted folder, and run `./inkrail`. |
+
+The Debian and RPM packages install an **Inkrail** launcher and request the runtime dependencies. The portable build needs a graphical session, glibc 2.39+, GTK 3, WebKitGTK 4.1 (2.40+), and GStreamer for sound. [Portable setup](packaging/linux/START-HERE.txt)
+
 ## Build from source
 
-For Windows x64 and ARM64, follow the [Windows build instructions](docs/DEVELOPMENT.md#build-the-windows-zips).
+Start in the repository root on the platform you’re building for.
 
-To build the Mac app on macOS 13 or later with Apple's Swift 5.9+ developer tools, double-click **Launch.command** or run the following commands.
-
-```bash
-bash scripts/build-app.sh
-open dist/Inkrail.app
-```
-
-See [macOS setup & troubleshooting](docs/DEVELOPMENT.md#start-on-your-mac).
+| Platform | Tools | Build |
+| --- | --- | --- |
+| macOS | macOS 13+ and Apple’s Swift 5.9+ developer tools | Double-click **Launch.command** to build and open the app, or run `bash scripts/build-app.sh` and open `dist/Inkrail.app`. [Mac setup](docs/DEVELOPMENT.md#start-on-your-mac) |
+| Windows | .NET 10 SDK and Python 3.9+ | Publish the host for the target CPU, then package it with the editor and assets. [Windows ZIP commands](docs/DEVELOPMENT.md#build-the-windows-zips) |
+| Linux | .NET 10 SDK, Python 3, GTK and WebKitGTK development files, and package tools | On Ubuntu 24.04, install the build dependencies, then run `bash packaging/linux/build.sh`. The packages appear in `dist/`. [Linux setup and checks](docs/DEVELOPMENT.md#build-on-linux) |
 
 ## At your desk
 
-| Action | Mac | Windows |
+Start a new letter with **⌘N** on Mac or **Ctrl+N** on Windows and Linux. Inkrail saves as you type. The footer shows the word count and save status. If a save fails, export a copy before closing.
+
+| Action | Mac | Windows and Linux |
 | :--- | :--- | :--- |
 | New letter | ⌘N | Ctrl+N |
 | Bold / Italic / Underline | ⌘B / ⌘I / ⌘U | Ctrl+B / Ctrl+I / Ctrl+U |
@@ -121,10 +123,6 @@ uses the typeface you choose in **Make it yours**. Copying between letters
 preserves inline formatting. Pasting rich text from another app can also
 preserve bold, italic, underline and strikethrough.
 
-The top of the desk shows the character count. The footer shows the word count
-and save status as you type. Writing saves automatically. If a save fails,
-export a copy before closing.
-
 Markdown shortcuts work as you type. Use `*italic*`, `**bold**`, or
 `***bold italic***`. Underscores work in the same patterns. Use
 `~~strikethrough~~` or wrap inline code in backticks. To keep a multiline
@@ -136,20 +134,24 @@ and a space. For a list, use `-`, `*`, `+`, or a number followed by
 `.` or `)`, then a space. Quote and list markers stay visible.
 Markdown export keeps all three kinds of paragraph marker.
 
+### Make yourself at home
+
+Open **Make it yours** to change the paper, typeface, ribbon, carriage, and sounds. The desk starts with an ivory paper roll and a Walnut carriage on a brass rail. Under **Paper → Embossing**, adjust how deeply the maker’s mark is pressed into the sheet. **Paper → Paper surface → Margin style** offers botanical sprigs, ledger rules, Art Deco diamonds, and constellations.
+
+**Focus Mode** clears the desk decorations. Enable **Desk → Wider paper in Focus Mode** for a wider sheet when the window has room. To start each letter at the upper margin, choose **Paper → Page layout → Start writing → Top**. The paper feeds upward once your writing reaches the lower part of the sheet. [Paper roll and starting position](docs/DEVELOPMENT.md#paper-roll)
+
 ### Sealing and exporting
 
 After writing, choose **Seal letter…** at the foot of the page. Enter an inscription
 (up to 24 characters), pick a shape and wax color, then choose **Apply seal**.
 Use **Edit seal…** to change or remove it.
 
-Use the export button on the paper to choose a format.
+Choose a format from the export button on the paper. You can also use the **File** menu on Mac or press **Alt+F** on Windows and Linux.
 
 - **Export Letter as PDF…** preserves the stationery, formatting, and any wax seal for printing.
-- **Export Interactive Letter** creates a sealed envelope using your seal or one you choose for the export.
-  Send the HTML file. Your reader can save it, open it in a browser, and tap or click the seal to unfold the letter, even offline.
-  For privacy, select **Require a password** and share the passphrase separately. If you forget it, export the original again with a new passphrase.
-- **Export Markdown…** keeps the formatting and seal so you can import the letter on another Mac or Windows PC.
+- **Export Markdown…** keeps the formatting and seal so you can import the letter on another computer running Inkrail.
 - **Export Text…** saves a plain-text copy.
+- **Export Interactive Letter** (added after v0.1.2) creates a self-contained HTML envelope. Send the file and the reader can open it in a browser and click the seal to unfold the letter offline. To protect the letter, select **Require a password** and share the passphrase separately. You can export the original again with a new passphrase.
 
 ## Your letters
 
@@ -159,7 +161,7 @@ groups letters by the month you last edited them, newest first. Inkrail reopens
 the letter you last selected.
 
 To give a letter a private title, right-click it on Mac and choose **Rename…**.
-On Windows, use its pencil icon, right-click the letter, or press **F2** while
+On Windows and Linux, use its pencil icon, right-click the letter, or press **F2** while
 the letter has keyboard focus. Clear the title to use the opening line again.
 Text and Markdown exports include the letter body and any seal inscription.
 Importing the Markdown copy into Inkrail also restores the seal’s shape and
@@ -171,6 +173,7 @@ Inkrail saves letters locally. You can open the current library from within the 
 | :--- | :--- | :--- |
 | macOS | `~/Library/Application Support/Inkrail/` | **Writing → Show Local Files** |
 | Windows | `%APPDATA%\Inkrail\Library` | **Make it yours → Storage → Show in File Explorer** |
+| Linux | `$XDG_DATA_HOME/Inkrail/Library` (usually `~/.local/share/Inkrail/Library`) | **Make it yours → Storage → Show in file manager** |
 
 - To **move your library**, open **Make it yours → Storage → Change Location…** and
   choose a new or empty folder. Inkrail copies the whole library there and keeps the old copy.
@@ -178,18 +181,15 @@ Inkrail saves letters locally. You can open the current library from within the 
   **Recently deleted → Restore** within **30 days**. After that window,
   Inkrail removes the deleted letter when it next checks.
 
-Keep a separate backup of your library. [Storage & recovery on Mac and Windows →](docs/STORAGE.md)
+Keep a separate backup of your library. [Storage & recovery →](docs/STORAGE.md)
 
 ## Inspiration
 
 <p>Highly inspired by <a href="https://apps.apple.com/in/app/platen-paper-ink/id6809529696">Platen — Paper &amp; Ink</a> app by Rafikki Studio for iOS.<br />
 
-> At the time of making of Inkrail, Platen app was not built/available for macOS & Windows, so Inkrail fills that gap with extra features that too completely free. Not sponsored by Platen.
-
+> At the time of making of Inkrail, Platen app was not built/available for Desktop (Mac/Linux/Windows). Inkrail fills that gap with extra features - completely free. Not sponsored by Platen.
 ---
 
 <div align="center">
   <p>Made with ❤︎ by <strong><a href='https://linkedin.com/in/aaryanverma' target='_blank'>Aaryan Verma</a></strong></p>
-  An independent project.</p>
-  <p><a href="https://aaryanverma.github.io/inkrail/">Inkrail website</a> · <a href="LICENSE">MIT License</a> · <a href="docs/DEVELOPMENT.md">Development</a></p>
 </div>

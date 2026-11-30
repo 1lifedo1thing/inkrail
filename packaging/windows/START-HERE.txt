@@ -1,4 +1,4 @@
-INKRAIL v0.1.2 FOR WINDOWS
+INKRAIL FOR WINDOWS
 Paper, ink, and a little room to write.
 1. Use the x64 ZIP for an Intel or AMD PC, or arm64 for an ARM-based PC.
 2. In File Explorer, choose Extract All. Keep the whole folder together.
@@ -25,10 +25,12 @@ At your desk:
 
 Choose Seal letter… on a written page to add a wax seal. Choose Edit seal…
 to change its inscription, shape or color, or to remove it.
-The export button and the Alt+F menu offer three formats. Export Letter as
-PDF… keeps the finished stationery and seal. Export Markdown… preserves
-formatting and seal details for import into Inkrail. Export text… includes
-the words and seal inscription.
+Choose a format from the export button or the Alt+F menu. Export Letter as
+PDF… keeps the finished stationery and seal. Export Markdown… keeps the
+formatting and seal for import into Inkrail. Export text… saves the words
+and seal inscription. Export Interactive Letter creates an HTML envelope your
+reader can open offline. Select Require a password to protect that copy and
+share the passphrase separately.
 
 Libraries:
   Default library: %APPDATA%\Inkrail\Library

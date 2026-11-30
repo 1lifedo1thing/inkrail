@@ -22,7 +22,7 @@ internal static class StorageChecks
         string sandbox = Directory.CreateTempSubdirectory("Inkrail-storage-").FullName;
         try { CheckStorage(sandbox); }
         finally { Directory.Delete(sandbox, true); }
-        Console.WriteLine("Passed Windows library compatibility, recovery, relocation, conflict and retention checks.");
+        Console.WriteLine("Passed library compatibility, recovery, relocation, conflict and retention checks.");
     }
 
     private static void CheckStorage(string sandbox)
@@ -51,6 +51,8 @@ internal static class StorageChecks
               "The damaged primary was discarded.");
 
         File.WriteAllBytes(page, JsonSerializer.SerializeToUtf8Bytes(Letter("External edit")));
+        // Restoring another letter refreshes the list while the loaded editor retains its old text.
+        store.Dispatch("list", Json(new { trash = false }));
         MustFail(() => store.Dispatch("save", Letter("Unseen change")));
         MustFail(() => store.Dispatch("trash", key));
         store = new Library(profile);
@@ -58,16 +60,28 @@ internal static class StorageChecks
         store.Dispatch("settings", Json(new { preferences = new { typewriterSound = "office" }, selectedID = id }));
         var anotherWindow = new Library(profile);
         anotherWindow.Boot();
-        string dest = Directory.CreateDirectory(Path.Combine(sandbox, "custom library")).FullName;
-        store.Relocate(dest);
+        string dest = Directory.CreateDirectory(OperatingSystem.IsLinux()
+            ? Path.Combine(profile, "library") : Path.Combine(sandbox, "custom library")).FullName;
+        string chosen = dest;
+        if (!OperatingSystem.IsWindows())
+        {
+            chosen = Path.Combine(sandbox, "linked destination");
+            Directory.CreateSymbolicLink(chosen, dest);
+        }
+        store.Relocate(chosen);
+        if (chosen != dest) File.Delete(chosen);
         MustFail(() => anotherWindow.Dispatch("save", Letter("Edit in a stale window")));
         string moved = Path.Combine(dest, "Letters", id + ".json");
         Check(File.ReadAllBytes(page).SequenceEqual(File.ReadAllBytes(moved)), "Relocation changed the letter.");
         Check(File.Exists(moved + ".bak"), "Relocation missed the backup.");
         store = new Library(profile);
         var reopened = Json(store.Boot());
-        Check(store.Location == dest && reopened.GetProperty("settings").GetProperty("selectedID").GetString() == id,
+        Check(reopened.GetProperty("available").GetBoolean() &&
+              reopened.GetProperty("settings").GetProperty("selectedID").GetString() == id,
               "The custom library or selection was lost.");
+        store.Dispatch("save", Letter("Saved after reopening"));
+        Check(JsonDocument.Parse(File.ReadAllBytes(moved)).RootElement.GetProperty("text").GetString() == "Saved after reopening",
+              "The reopened library did not write to the verified destination.");
 
         store.Dispatch("trash", key);
         string trash = Path.Combine(dest, "Recently Deleted");
