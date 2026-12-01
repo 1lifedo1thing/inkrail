@@ -184,7 +184,7 @@ async function action(name,id,value){
  case 'night':setPrefs({nightMode:!state.settings.nightMode});return true;
  case 'sound':setPrefs({soundEnabled:!state.settings.soundEnabled});return true;
  case 'fullscreen':if(linuxHost)await windowAction('fullscreen');return true;
- case 'about':message('Inkrail for '+(linuxHost?'Linux':'Windows')+'\nPaper, ink, and a little room to write.\n\nMade with ❤ by Aaryan Verma.'+(linuxHost?'\nLinux port contributions by chillmatin and Meraj Molla.':'')+'\nOpen source · MIT license.');return true;
+ case 'about':message('Inkrail for '+(linuxHost?'Linux':'Windows')+'\nPaper, ink, and a little room to write.\n\nMade with ❤ by Aaryan Verma.\nOpen source · MIT license.');return true;
  }
  return false;
 }
