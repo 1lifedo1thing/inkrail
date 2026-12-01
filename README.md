@@ -48,11 +48,19 @@ Watch the demo ↓
 
 ## Install
 
-Inkrail is free and works offline without an account. Download the app for Mac or Windows, or follow the Linux setup instructions below. [Browse downloads](https://github.com/Aaryanverma/inkrail/releases)
+Inkrail is free and works offline without an account. Choose a download for your system. [v0.1.3 release notes](https://github.com/Aaryanverma/inkrail/releases/tag/v0.1.3)
+
+| Platform | Download Inkrail v0.1.3 |
+| --- | --- |
+| macOS 13 or later | [Universal ZIP for Intel and Apple silicon](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail.zip) |
+| Windows | [x64 ZIP](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Windows-x64.zip) · [ARM64 ZIP](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Windows-arm64.zip) |
+| Ubuntu 24.04 or Debian 13 | [x64 .deb](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-x64.deb) · [ARM64 .deb](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-arm64.deb) |
+| Fedora | [x64 .rpm](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-x64.rpm) · [ARM64 .rpm](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-arm64.rpm) |
+| Linux portable archive | [x64 .tar.gz](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-x64.tar.gz) · [ARM64 .tar.gz](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-arm64.tar.gz) |
 
 ### macOS
 
-Download the universal `Inkrail.zip`, unzip it, and drag **Inkrail.app** into **Applications**. The same app runs on Intel and Apple silicon Macs with **macOS 13 Ventura or later**. [Mac download](https://github.com/Aaryanverma/inkrail/releases)
+Unzip `Inkrail.zip` and drag **Inkrail.app** into **Applications**.
 
 macOS may block this unnotarized build the first time you open it.
 
@@ -65,12 +73,7 @@ app once, then go to **System Settings → Privacy & Security** and choose
 
 ### Windows
 
-Install Inkrail from the Microsoft Store, or choose a portable ZIP from GitHub. For the ZIP, check **Settings → System → About → System type** to find your processor. [Microsoft Store](https://apps.microsoft.com/detail/9nq2fds73hpz) · [Portable downloads](https://github.com/Aaryanverma/inkrail/releases)
-
-| PC processor | Portable ZIP |
-| --- | --- |
-| Intel or AMD x64 | `Inkrail-Windows-x64.zip` |
-| ARM64, including Snapdragon | `Inkrail-Windows-arm64.zip` |
+Install Inkrail from the Microsoft Store or use a portable ZIP from the table above. To choose a ZIP, check **Settings → System → About → System type**. Choose x64 for Intel or AMD, or ARM64 for an ARM-based PC such as Snapdragon. [Microsoft Store](https://apps.microsoft.com/detail/9nq2fds73hpz)
 
 Choose **Extract All** and open **Inkrail.exe** in the extracted folder. Keep the folder together if you move the app.
 If Inkrail asks for the Microsoft Edge WebView2 Evergreen Runtime, install it and reopen the app. [Get WebView2 from Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/)
@@ -78,7 +81,7 @@ If Inkrail asks for the Microsoft Edge WebView2 Evergreen Runtime, install it an
 ### Linux
 
 1. **Find your processor.** Run `uname -m` in a terminal. Choose `x64` if it prints `x86_64`, or `arm64` if it prints `aarch64`.
-2. **Download the package for your desktop.** Look under **Assets** on a release that includes Linux. Choose the file for your processor ending in `.deb` for Ubuntu 24.04 or Debian 13, or `.rpm` for Fedora. For a development build, download the matching `Inkrail-Linux-x64` or `Inkrail-Linux-arm64` artifact from a successful Actions run and unzip it. [GitHub Releases](https://github.com/Aaryanverma/inkrail/releases) · [Actions builds](https://github.com/Aaryanverma/inkrail/actions/workflows/macos.yml)
+2. **Download your package.** Choose the `.deb` for Ubuntu 24.04 or Debian 13, the `.rpm` for Fedora, or the portable `.tar.gz` for your processor. [Download table](#install)
 3. **Install and open Inkrail.** Open a terminal in the folder containing the package. Run the command for your desktop, then open **Inkrail** from the applications menu.
 
    | Desktop | x64 | ARM64 |
@@ -87,6 +90,8 @@ If Inkrail asks for the Microsoft Edge WebView2 Evergreen Runtime, install it an
    | Fedora | `sudo dnf install ./Inkrail-Linux-x64.rpm` | `sudo dnf install ./Inkrail-Linux-arm64.rpm` |
 
 For a portable installation, download the matching `.tar.gz`, extract it, and run `./inkrail` from the extracted folder in a desktop session. To add Inkrail to your own applications menu, run `./install.sh` there. The archive includes the .NET runtime and needs glibc 2.39+, GTK 3, WebKitGTK 4.1 (2.40+), and GStreamer for sound. [Portable setup and Arch dependencies](packaging/linux/START-HERE.txt)
+
+For a development build, download the matching `Inkrail-Linux-x64` or `Inkrail-Linux-arm64` artifact from a successful Actions run and unzip it. [Actions builds](https://github.com/Aaryanverma/inkrail/actions/workflows/macos.yml)
 
 If you used a Linux preview, close it before opening this build. The first launch can copy the lowercase preview profile, including its saved letters. [Preview migration and launcher instructions](docs/STORAGE.md#upgrade-from-a-linux-preview)
 

@@ -2,7 +2,15 @@ name: Build and release Inkrail
 
 on:
   push:
+    paths: &app_paths
+      - '**'
+      - '!README.md'
+      - '!screenshots/**'
+      - '!docs/**'
+      # Linux packages use the app icon from this directory.
+      - 'docs/assets/**'
   pull_request:
+    paths: *app_paths
   workflow_dispatch:
 
 permissions:
