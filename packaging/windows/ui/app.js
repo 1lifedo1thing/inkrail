@@ -6,6 +6,7 @@ import {hasLetterText,normalizeSeal} from './seal.js';
 import {makeInteractiveLetter} from './interactive-letter.js';
 import {mountPanels,normalizeSettings,pageTitle} from './panels.js';
 import {Keys} from './audio.js';
+import {mountLinuxWindow,windowAction} from './linux-window.js';
 
 const $=id=>document.getElementById(id);
 const buttons={};
@@ -182,7 +183,8 @@ async function action(name,id,value){
  case 'focus':state.focus=!state.focus;applyAppearance();return true;
  case 'night':setPrefs({nightMode:!state.settings.nightMode});return true;
  case 'sound':setPrefs({soundEnabled:!state.settings.soundEnabled});return true;
- case 'about':message('Inkrail for '+(linuxHost?'Linux':'Windows')+'\nPaper, ink, and a little room to write.\n\nMade with ❤ by Aaryan Verma.\nOpen source · MIT license.');return true;
+ case 'fullscreen':if(linuxHost)await windowAction('fullscreen');return true;
+ case 'about':message('Inkrail for '+(linuxHost?'Linux':'Windows')+'\nPaper, ink, and a little room to write.\n\nMade with ❤ by Aaryan Verma.'+(linuxHost?'\nLinux port contributions by chillmatin and Meraj Molla.':'')+'\nOpen source · MIT license.');return true;
  }
  return false;
 }
@@ -240,8 +242,17 @@ function invoke(name){
  });
  if(!immediate)pendingAction=done;
 }
-const menu=$('commands'),commands=[['new','New letter','Ctrl+N'],['import','Import text or Markdown…','Ctrl+O'],['save','Save now','Ctrl+S'],['seal','Seal letter…',''],['exportInteractive','Export Interactive Letter',''],['exportPDF','Export Letter as PDF…',''],['exportMarkdown','Export Markdown…',''],['export','Export text…','Ctrl+Shift+E'],null,['library','Letter box','Ctrl+Shift+O'],['settings','Make it yours…','Ctrl+,'],['clearFormatting','Clear inline formatting','Ctrl+\\'],['revealStorage','Show local files',''],null,['about','About Inkrail','']];
+const menu=$('commands');
+const commands=[
+ ['new','New letter','Ctrl+N'],['import','Import text or Markdown…','Ctrl+O'],['save','Save now','Ctrl+S'],
+ ['seal','Seal letter…',''],['exportInteractive','Export Interactive Letter',''],['exportPDF','Export Letter as PDF…',''],
+ ['exportMarkdown','Export Markdown…',''],['export','Export text…','Ctrl+Shift+E'],null,
+ ['library','Letter box','Ctrl+Shift+O'],['settings','Make it yours…','Ctrl+,'],
+ ['clearFormatting','Clear inline formatting','Ctrl+\\'],['revealStorage','Show local files',''],
+ ...(linuxHost?[['fullscreen','Full screen','F11']]:[]),null,['about','About Inkrail','']
+];
 for(const entry of commands){if(!entry){menu.append(el('hr'));continue}const [id,label,key]=entry,b=el('button');b.type='button';b.role='menuitem';b.dataset.command=id;b.append(el('span','',label),el('small','',key));b.onclick=()=>{hideMenu();invoke(id)};menu.append(b);}
+if(linuxHost)mountLinuxWindow(header,menu.querySelector('[data-command="fullscreen"]'));
 let menuAnchor=null;
 function hideMenu(){menu.hidden=true;menuAnchor?.setAttribute('aria-expanded','false');menuAnchor=null;}
 function showMenu(anchor){

@@ -87,11 +87,38 @@ grep -Fql '~' "$letters"/*.json
 second=0
 timeout 5 inkrail || second=$?
 [[ $second == 1 ]] || { echo "Unexpected second-launch exit status: $second" >&2; exit 1; }
+if ! $wayland; then
+    wait_fullscreen() {
+        local expected=$1 state
+        for ((i=0; i<50; i++)); do
+            state=$(xprop -id "$win" _NET_WM_STATE)
+            if [[ $expected == on && $state == *_NET_WM_STATE_FULLSCREEN* ]] ||
+               [[ $expected == off && $state != *_NET_WM_STATE_FULLSCREEN* ]]; then return; fi
+            sleep .1
+        done
+        echo "Expected full screen $expected, got $state" >&2
+        return 1
+    }
+    # The file menu starts on New. Wrap past About to reach Full screen.
+    xdotool key --clearmodifiers alt+f Up Up Return
+    wait_fullscreen on
+    xdotool key --clearmodifiers F11
+    wait_fullscreen off
+fi
 xdotool key --clearmodifiers ctrl+n
-xdotool key --clearmodifiers BackSpace Delete
+xdotool type --clearmodifiers 'Erase this draft'
+xdotool key --clearmodifiers ctrl+a BackSpace BackSpace Delete
 xdotool type --clearmodifiers --delay 9 "A Linux letter"
+xdotool key --clearmodifiers ctrl+Home BackSpace ctrl+End Delete
 close_desk
-grep -Fql 'A Linux letter' "$letters"/*.json
+python3 - "$letters" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+assert any(json.loads(path.read_bytes())["text"] == "A Linux letter"
+           for path in Path(sys.argv[1]).glob("*.json")), "Could not clear and retype the letter"
+PY
 open_desk
 # A restored letter on disk alone cannot tell us whether the editor restored it.
 for ((i=0; i<30; i++)); do

@@ -135,10 +135,11 @@ jobs:
       - name: Install GTK, WebKit and desktop test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev gstreamer1.0-plugins-good rpm desktop-file-utils poppler-utils python3-cryptography xvfb xauth dbus-x11 openbox xdotool wmctrl weston
+          sudo apt-get install -y libwebkit2gtk-4.1-dev gstreamer1.0-plugins-good rpm desktop-file-utils poppler-utils python3-cryptography xvfb xauth dbus-x11 openbox xdotool wmctrl x11-utils weston
       - name: Check storage and export overwrite confirmation
         run: |
           dotnet run --project packaging/windows/tests/StorageChecks.csproj -c Release
+          dotnet run --project packaging/linux/tests/PreviewProfileChecks.csproj -c Release
           cc -std=c11 -O2 -Wall -Wextra -Werror packaging/linux/tests/chooser-check.c -o "$RUNNER_TEMP/chooser-check" $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0 gio-unix-2.0)
           xvfb-run -a "$RUNNER_TEMP/chooser-check"
       - name: Build and verify release packages
@@ -146,6 +147,7 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then export INKRAIL_VERSION="$GITHUB_REF_NAME"; fi
           bash packaging/linux/build.sh
           desktop-file-validate packaging/linux/inkrail.desktop
+          bash packaging/linux/tests/check-user-install.sh "dist/Inkrail-Linux-$ARCH.tar.gz"
       - name: Test writing, stationery and exports under X11 and Wayland
         run: |
           dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-package.sh "dist/Inkrail-Linux-$ARCH.tar.gz"
@@ -160,15 +162,10 @@ jobs:
           sudo apt-get install --reinstall -y "./dist/Inkrail-Linux-$ARCH.deb"
           sudo apt-get purge -y inkrail
           (cd "$RUNNER_TEMP/saved-data" && sha256sum --quiet -c "$RUNNER_TEMP/library.sha256")
-      - name: Verify the RPM on Fedora
+      - name: Open, export, save and reopen on Debian 13 and Fedora 44
         run: |
-          docker run --rm -v "$PWD/dist:/packages:ro" -e ARCH fedora:44 bash -ec '
-            dnf -y install "/packages/Inkrail-Linux-$ARCH.rpm"
-            rpm -V inkrail
-            cd /opt/inkrail && sha256sum --quiet -c files.sha256
-            ldd -r libinkrail-gtk.so > /tmp/linked
-            if grep -E "not found|undefined symbol" /tmp/linked; then exit 1; fi
-          '
+          bash packaging/linux/tests/check-distro.sh debian "$ARCH"
+          bash packaging/linux/tests/check-distro.sh fedora "$ARCH"
       - uses: actions/upload-artifact@v4
         with:
           name: Inkrail-Linux-${{ matrix.arch }}

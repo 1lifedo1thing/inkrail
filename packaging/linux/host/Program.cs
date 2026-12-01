@@ -15,12 +15,14 @@ internal static class Program
                 dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
             string defaultProfile = Path.Combine(dataHome, "Inkrail");
             string? profileOverride = null;
+            bool previewOption = false;
             bool smoke = false;
             for (int i = 0; i < args.Length; i++)
             {
                 switch (args[i])
                 {
-                    case "--data" or "-data" when i + 1 < args.Length:
+                    case "--profile" or "--data" or "-data" when i + 1 < args.Length:
+                        previewOption = args[i] == "--profile";
                         profileOverride = Path.GetFullPath(args[++i]);
                         break;
                     case "--smoke":
@@ -34,7 +36,20 @@ internal static class Program
             string profile = profileOverride ?? defaultProfile;
             if (smoke && (profileOverride == null || Path.GetRelativePath(defaultProfile, profile) == "."))
                 throw new ArgumentException("Run the smoke test with --data and an empty, separate profile directory.");
+            if (profileOverride == null)
+            {
+                string preview = Path.Combine(dataHome, "inkrail");
+                try { PreviewProfile.ImportIfNew(preview, profile); }
+                catch (Exception error)
+                {
+                    string message = $"Inkrail could not copy the preview profile at {preview}. Close the preview and try again.\n\n{error.Message}";
+                    Console.Error.WriteLine(message);
+                    GtkHost.StartupError(message);
+                    return 1;
+                }
+            }
             Directory.CreateDirectory(profile, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            using var previewInstance = PreviewProfile.LockPreview(profile, create: previewOption);
 
             // Lock the inode inside the profile so aliases and symlinked paths share a lock.
             // Keeping the file in place on exit prevents racing a new instance on a second inode.
@@ -53,7 +68,7 @@ internal static class Program
             string? smokeDir = null, smokeScript = null;
             if (smoke)
             {
-                if (Directory.EnumerateFileSystemEntries(profile).Any(path => path != lockPath))
+                if (Directory.EnumerateFileSystemEntries(profile).Any(path => path != lockPath && path != previewInstance?.Name))
                     throw new IOException("The smoke test requires a fresh, empty profile.");
                 smokeScript = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "linux-smoke.js"));
                 smokeDir = Path.Combine(profile, "smoke");

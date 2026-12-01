@@ -47,6 +47,39 @@ new Linux profile, you can copy a backup of your existing library into its
 empty `Library` folder. Keep `Letters`, `Recently Deleted`, and any `Recovery`
 directory together. Use Markdown import to add individual letters to an existing library.
 
+### Upgrade from a Linux preview
+
+Close the preview before opening the new build. PR #7 used the current
+`$XDG_DATA_HOME/Inkrail` profile. The Python preview from PRs #8 and #10 used
+lowercase `$XDG_DATA_HOME/inkrail`. With the usual XDG settings those folders
+are `~/.local/share/Inkrail` and `~/.local/share/inkrail`.
+
+On the first default launch, if the uppercase profile does not exist, Inkrail
+copies the lowercase preview's preferences, letters, backups, Recently Deleted
+and Recovery into the new profile. An external library you selected stays
+selected. Keep its drive connected. The preview's files remain available. If a
+copy fails, close the preview, check the reported path and available disk space,
+then reopen the new build to retry.
+
+If you used a custom profile, the existing `inkrail --profile /path/to/profile`
+command opens that profile in place. Close the preview before using the same
+profile with the new executable.
+
+If you already wrote letters in both profiles, back up both folders and any
+custom library first. Open the preview, export the letters you want as
+Markdown, close it, and import those files in the new desk. Keep the backups
+for seals, preferences and previous revisions. The preview installer placed
+program files and writing in the same lowercase directory. Reinstalling that
+preview or deleting its installation directory can delete the writing there.
+
+Both previews could install a personal launcher. If opening Inkrail from the
+menu or terminal still starts the preview after installing a DEB or RPM, run
+`/usr/bin/inkrail` directly. Check `command -v inkrail` and the `Exec=` line
+in `${XDG_DATA_HOME:-$HOME/.local/share}/applications/inkrail.desktop`.
+If they point to a preview, move that desktop entry and its
+`~/.local/bin/inkrail` symlink to a backup folder, then reopen the system
+launcher. Leave the lowercase profile in place.
+
 ### Bring a Mac library to a new Windows installation
 
 Before first launch on Windows, close Inkrail on both computers and back up the

@@ -13,6 +13,11 @@ from desk_payload import desk_files
 
 MACHINE = {"x64": 62, "arm64": 183}
 RUNTIME_NOTICES = ("notices/DotNet/LICENSE.TXT", "notices/DotNet/THIRD-PARTY-NOTICES.TXT")
+PORTABLE_FILES = {
+    "install.sh": HERE / "install.sh",
+    "share/applications/inkrail.desktop": HERE / "inkrail.desktop",
+    "share/icons/hicolor/512x512/apps/inkrail.png": HERE.parents[1] / "docs/assets/inkrail-app-icon.png",
+}
 
 
 def digest(stream):
@@ -53,6 +58,8 @@ def verify(archive, arch):
                     h.update(chunk)
                 hashes[name] = h.hexdigest()
             else:
+                if name == "install.sh" and not item.mode & 0o111:
+                    raise ValueError("The portable installer must be executable")
                 hashes[name] = digest(stream)
     if hashes != manifest:
         raise ValueError("File checksums differ from files.sha256")
@@ -67,6 +74,9 @@ def verify(archive, arch):
     for name, path in expected.items():
         if hashes.get(name) != hashlib.sha256(path.read_bytes()).hexdigest():
             raise ValueError(f"Missing or different desk resource: {name}")
+    for name, path in PORTABLE_FILES.items():
+        if hashes.get(name) != hashlib.sha256(path.read_bytes()).hexdigest():
+            raise ValueError(f"Missing or different portable installer resource: {name}")
 
 
 def assemble(staging):
@@ -75,6 +85,11 @@ def assemble(staging):
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, path)
     shutil.copyfile(HERE / "START-HERE.txt", staging / "START-HERE.txt")
+    for name, source in PORTABLE_FILES.items():
+        path = staging / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, path)
+        path.chmod(0o755 if name == "install.sh" else 0o644)
     with (staging / "files.sha256").open("x", encoding="utf-8", newline="\n") as manifest:
         for path in sorted(staging.rglob("*")):
             if path.is_file() and path.name != "files.sha256":

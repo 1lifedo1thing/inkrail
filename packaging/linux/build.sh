@@ -2,6 +2,7 @@
 # Build on the target Linux architecture. The .NET runtime travels with the app.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+if [[ $# -gt 0 ]]; then exec bash "$here/build-container.sh" "$@"; fi
 root=$(cd "$here/../.." && pwd)
 cd "$root"
 case "$(uname -s)-$(uname -m)" in
@@ -24,8 +25,11 @@ bundle=$work/$name
 out=$work/output
 mkdir -p "$out" "$bundle"
 
-dotnet publish "$here/host/Inkrail.csproj" -c Release -r "linux-$arch" --self-contained true \
-    -p:DebugType=None -o "$bundle"
+if [[ -n ${INKRAIL_PUBLISHED_HOST:-} ]]; then
+    cp -a -- "$INKRAIL_PUBLISHED_HOST/." "$bundle/"
+else
+    bash "$here/publish-host.sh" "$arch" "$bundle"
+fi
 # pkg-config returns separate compiler and linker arguments.
 cc -std=c11 -O2 -Wall -Wextra -Werror=implicit-function-declaration -fPIC -shared \
     "$here/native/inkrail-gtk.c" -o "$bundle/libinkrail-gtk.so" \

@@ -882,10 +882,12 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   function onKey(event) {
     if(composing||event.isComposing||event.keyCode===229) return;
     const key=event.key.toLowerCase();
-    // WebKit can delete the empty editor's sole paragraph without sending
-    // beforeinput. Keep its caret host intact for the next real insertion.
-    if(!text.length&&(key==='backspace'||key==='delete')) {
-      event.preventDefault();return;
+    // WebKit can remove a paragraph at a document boundary without a beforeinput.
+    if((key==='backspace'||key==='delete')&&!event.altKey&&!event.metaKey) {
+      const [anchor,focus]=readSelection()||selection;
+      if(anchor===focus&&focus===(key==='backspace'?0:text.length)) {
+        event.preventDefault();return;
+      }
     }
     if((event.ctrlKey||event.metaKey)&&!event.altKey) {
       const name=key==='z'?(event.shiftKey?'redo':'undo'):key==='y'?'redo':({b:'bold',i:'italic',u:'underline','\\':'clearFormatting'})[key];
@@ -977,6 +979,9 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   node.addEventListener('compositionend',e=>finishComposition(e.data??''),options);
   node.addEventListener('input',()=>{
     if(pendingNativeCommit!==null)finishComposition(pendingNativeCommit);
+    // A native edit can remove a rendered line. Restore the model and caret
+    // before more input arrives, leaving provisional IME text to its own handler.
+    else if(!composing&&node.childElementCount!==rendered.length)render(true);
   },options);
   document.addEventListener('selectionchange',watchSelection,options);
   scroller.addEventListener('scroll',scheduleMove,options);

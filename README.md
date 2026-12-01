@@ -3,7 +3,7 @@
   <h1>Inkrail</h1>
   <p><em>Paper, ink, and a little room to write.</em></p>
   <p>An offline typewriter for letters worth keeping. Write on textured paper and, when the words feel right, press your initials into wax.</p>
-  <p><a href="#install">Install Inkrail</a> · <a href="#build-from-source">Build from source</a> · <a href="https://aaryanverma.github.io/inkrail/">Project website</a></p>
+  <p><a href="#install">Install Inkrail</a> · <a href="https://aaryanverma.github.io/inkrail/">Project Homepage</a></p>
 </div>
 
 Watch the demo ↓
@@ -77,19 +77,21 @@ If Inkrail asks for the Microsoft Edge WebView2 Evergreen Runtime, install it an
 
 ### Linux
 
-For a development build, use this checkout or download the `Inkrail-Linux-x64` or `Inkrail-Linux-arm64` artifact from a successful workflow run that includes Linux. Unzip the workflow artifact first. The workflow also attaches these packages to GitHub Releases for `v`-prefixed release tags. [Linux build instructions](docs/DEVELOPMENT.md#build-on-linux) · [Build and release workflow](https://github.com/Aaryanverma/inkrail/actions/workflows/macos.yml)
+1. **Find your processor.** Run `uname -m` in a terminal. Choose `x64` if it prints `x86_64`, or `arm64` if it prints `aarch64`.
+2. **Download the package for your desktop.** Look under **Assets** on a release that includes Linux. Choose the file for your processor ending in `.deb` for Ubuntu 24.04 or Debian 13, or `.rpm` for Fedora. For a development build, download the matching `Inkrail-Linux-x64` or `Inkrail-Linux-arm64` artifact from a successful Actions run and unzip it. [GitHub Releases](https://github.com/Aaryanverma/inkrail/releases) · [Actions builds](https://github.com/Aaryanverma/inkrail/actions/workflows/macos.yml)
+3. **Install and open Inkrail.** Open a terminal in the folder containing the package. Run the command for your desktop, then open **Inkrail** from the applications menu.
 
-Run the command from the folder containing the package. Use `x64` for Intel or AMD and replace it with `arm64` for ARM64.
+   | Desktop | x64 | ARM64 |
+   | --- | --- | --- |
+   | Ubuntu 24.04 or Debian 13 | `sudo apt install ./Inkrail-Linux-x64.deb` | `sudo apt install ./Inkrail-Linux-arm64.deb` |
+   | Fedora | `sudo dnf install ./Inkrail-Linux-x64.rpm` | `sudo dnf install ./Inkrail-Linux-arm64.rpm` |
 
-| Desktop | Install or run the x64 build |
-| --- | --- |
-| Ubuntu 24.04 or Debian 13 | `sudo apt install ./Inkrail-Linux-x64.deb` |
-| Fedora | `sudo dnf install ./Inkrail-Linux-x64.rpm` |
-| Portable archive | Extract `Inkrail-Linux-x64.tar.gz`, open the extracted folder, and run `./inkrail`. |
+For a portable installation, download the matching `.tar.gz`, extract it, and run `./inkrail` from the extracted folder in a desktop session. To add Inkrail to your own applications menu, run `./install.sh` there. The archive includes the .NET runtime and needs glibc 2.39+, GTK 3, WebKitGTK 4.1 (2.40+), and GStreamer for sound. [Portable setup and Arch dependencies](packaging/linux/START-HERE.txt)
 
-The Debian and RPM packages install an **Inkrail** launcher and request the runtime dependencies. The portable build needs a graphical session, glibc 2.39+, GTK 3, WebKitGTK 4.1 (2.40+), and GStreamer for sound. [Portable setup](packaging/linux/START-HERE.txt)
+If you used a Linux preview, close it before opening this build. The first launch can copy the lowercase preview profile, including its saved letters. [Preview migration and launcher instructions](docs/STORAGE.md#upgrade-from-a-linux-preview)
 
-## Build from source
+<details id="build-from-source">
+  <summary>Build from source</summary>
 
 Start in the repository root on the platform you’re building for.
 
@@ -97,7 +99,32 @@ Start in the repository root on the platform you’re building for.
 | --- | --- | --- |
 | macOS | macOS 13+ and Apple’s Swift 5.9+ developer tools | Double-click **Launch.command** to build and open the app, or run `bash scripts/build-app.sh` and open `dist/Inkrail.app`. [Mac setup](docs/DEVELOPMENT.md#start-on-your-mac) |
 | Windows | .NET 10 SDK and Python 3.9+ | Publish the host for the target CPU, then package it with the editor and assets. [Windows ZIP commands](docs/DEVELOPMENT.md#build-the-windows-zips) |
-| Linux | .NET 10 SDK, Python 3, GTK and WebKitGTK development files, and package tools | On Ubuntu 24.04, install the build dependencies, then run `bash packaging/linux/build.sh`. The packages appear in `dist/`. [Linux setup and checks](docs/DEVELOPMENT.md#build-on-linux) |
+| Linux | Ubuntu 24.04 on x64 or ARM64, or Docker or Podman with Linux containers | [Build on Ubuntu](#build-on-ubuntu) · [Container build](docs/DEVELOPMENT.md#build-on-linux) |
+
+### Build on Ubuntu
+
+1. **Install the build tools.** On Ubuntu 24.04, run both commands to install the .NET 10 SDK, GTK and WebKitGTK headers, and packaging tools.
+
+   ```bash
+   sudo apt-get update
+   sudo apt-get install dotnet-sdk-10.0 build-essential pkg-config python3 libwebkit2gtk-4.1-dev rpm
+   ```
+
+2. **Check that the SDK is available.** The output should include a version starting with `10.0.`. If you see `dotnet: command not found`, check that the install command above finished successfully in this Linux environment.
+
+   ```bash
+   dotnet --list-sdks
+   ```
+
+3. **Build the packages.** Open a terminal in the Inkrail source folder (the folder containing this README) and run the script as your regular user.
+
+   ```bash
+   bash packaging/linux/build.sh
+   ```
+
+   The script writes a `.deb`, an `.rpm`, and a portable `.tar.gz` to `dist/` for the processor you built on. To try your build on Ubuntu, open a terminal in `dist/` and use the `.deb` install command for your processor above. [Linux installation](#linux) · [Linux build checks](docs/DEVELOPMENT.md#build-on-linux)
+
+</details>
 
 ## At your desk
 
