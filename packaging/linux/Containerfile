@@ -1,0 +1,27 @@
+ARG BUILDPLATFORM
+FROM --platform=$BUILDPLATFORM docker.io/library/ubuntu:24.04 AS managed
+ARG BUILDPLATFORM
+RUN cpu=${BUILDPLATFORM#linux/} && test "$(dpkg --print-architecture)" = "${cpu%%/*}" \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends dotnet-sdk-10.0 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY packaging/linux/host/ packaging/linux/host/
+COPY packaging/windows/host/ packaging/windows/host/
+COPY packaging/linux/publish-host.sh packaging/linux/publish-host.sh
+ARG INKRAIL_ARCH
+RUN bash packaging/linux/publish-host.sh "$INKRAIL_ARCH" /published
+
+FROM docker.io/library/ubuntu:24.04 AS packager
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        build-essential pkg-config python3 libwebkit2gtk-4.1-dev rpm \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+COPY --from=managed /published /published
+ARG INKRAIL_VERSION
+RUN INKRAIL_PUBLISHED_HOST=/published bash packaging/linux/build.sh
+
+FROM scratch
+COPY --from=packager /src/dist/ /dist/

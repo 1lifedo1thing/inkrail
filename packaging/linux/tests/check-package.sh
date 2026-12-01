@@ -2,14 +2,19 @@
 # Run in a Linux desktop session (use dbus-run-session and Xvfb for CI).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-archive=$(realpath "${1:?Pass the portable Linux archive}")
-name=$(basename "$archive" .tar.gz)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-tar -xzf "$archive" -C "$work"
-app=$work/$name
+if [[ ${1:-} == --installed ]]; then
+    # The distribution harness places the test driver beside the installed binary.
+    app=$(dirname "$(realpath "$(command -v inkrail)")")
+else
+    archive=$(realpath "${1:?Pass the portable Linux archive or --installed}")
+    name=$(basename "$archive" .tar.gz)
+    tar -xzf "$archive" -C "$work"
+    app=$work/$name
+    cp "$here/desk-smoke.js" "$app/linux-smoke.js"
+fi
 (cd "$app" && sha256sum --quiet -c files.sha256)
-cp "$here/desk-smoke.js" "$app/linux-smoke.js"
 timeout 120 "$app/inkrail" --smoke --data "$work/profile"
 proof=$work/profile/smoke
 pdftotext "$proof/export.pdf" "$work/print.txt"

@@ -120,6 +120,11 @@ internal sealed class Desk
             case "windowDirty":
                 Reply(id);
                 break;
+            case "windowAction":
+                int windowState = GtkHost.WindowAction(args.GetString() ?? "");
+                if (windowState < 0) throw new InvalidOperationException("Unknown window action.");
+                Reply(id, new { maximized = (windowState & 1) != 0, fullscreen = (windowState & 2) != 0 });
+                break;
             case "windowReady":
                 bool firstReady = !ready;
                 ready = true;

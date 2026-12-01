@@ -32,6 +32,9 @@ static gboolean loading = TRUE;
 static int exit_status;
 static gint running;
 static gboolean has_input, input_after_marker;
+static gboolean move_button_down;
+static guint32 move_time;
+static double move_x, move_y;
 static guint fence_serial, waiting_fence, fence_timer;
 
 void inkrail_error(const char *text);
@@ -222,6 +225,15 @@ static const char fence_script[] =
 static gboolean record_input(GtkWidget *widget, GdkEvent *event, gpointer unused)
 {
     (void)widget; (void)unused;
+    if (event->type == GDK_BUTTON_PRESS && event->button.button == GDK_BUTTON_PRIMARY) {
+        move_button_down = TRUE;
+        move_time = event->button.time;
+        move_x = event->button.x_root;
+        move_y = event->button.y_root;
+    } else if ((event->type == GDK_BUTTON_RELEASE && event->button.button == GDK_BUTTON_PRIMARY) ||
+               event->type == GDK_GRAB_BROKEN) {
+        move_button_down = FALSE;
+    }
     if (event->type == GDK_KEY_PRESS || event->type == GDK_BUTTON_PRESS ||
         event->type == GDK_BUTTON_RELEASE || event->type == GDK_TOUCH_END ||
         (event->type == GDK_KEY_RELEASE && !event->key.send_event)) {
@@ -372,15 +384,59 @@ static gboolean terminate_session(gpointer unused)
     return G_SOURCE_CONTINUE;
 }
 
+static gboolean is_fullscreen(void)
+{
+    GdkWindow *surface = gtk_widget_get_window(GTK_WIDGET(window));
+    return surface && (gdk_window_get_state(surface) & GDK_WINDOW_STATE_FULLSCREEN);
+}
+
+static void toggle_fullscreen(void)
+{
+    if (is_fullscreen()) gtk_window_unfullscreen(window);
+    else gtk_window_fullscreen(window);
+}
+
 static gboolean fullscreen_key(GtkWidget *widget, GdkEventKey *event, gpointer unused)
 {
-    (void)unused;
+    (void)widget; (void)unused;
     if (event->keyval != GDK_KEY_F11) return FALSE;
-    if (gdk_window_get_state(gtk_widget_get_window(widget)) & GDK_WINDOW_STATE_FULLSCREEN)
-        gtk_window_unfullscreen(GTK_WINDOW(widget));
-    else
-        gtk_window_fullscreen(GTK_WINDOW(widget));
+    toggle_fullscreen();
     return TRUE;
+}
+
+static gboolean window_state_changed(GtkWidget *widget, GdkEventWindowState *event, gpointer unused)
+{
+    (void)widget; (void)unused;
+    if (event->changed_mask & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN)) {
+        g_autofree char *js = g_strdup_printf(
+            "window.dispatchEvent(new CustomEvent('inkrail-window-state',{detail:{maximized:%s,fullscreen:%s}}))",
+            event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED ? "true" : "false",
+            event->new_window_state & GDK_WINDOW_STATE_FULLSCREEN ? "true" : "false");
+        inkrail_eval(js);
+    }
+    return FALSE;
+}
+
+// Called on GTK's main loop. The compositor receives the coordinates and time
+// of the real button press when the desk background is dragged.
+int inkrail_window_action(const char *action)
+{
+    if (!window) return -1;
+    if (!strcmp(action, "minimize")) gtk_window_iconify(window);
+    else if (!strcmp(action, "maximize")) {
+        if (!is_fullscreen()) {
+            if (gtk_window_is_maximized(window)) gtk_window_unmaximize(window);
+            else gtk_window_maximize(window);
+        }
+    } else if (!strcmp(action, "fullscreen")) toggle_fullscreen();
+    else if (!strcmp(action, "close")) gtk_window_close(window);
+    else if (!strcmp(action, "drag")) {
+        if (move_button_down && !is_fullscreen()) {
+            move_button_down = FALSE;
+            gtk_window_begin_move_drag(window, GDK_BUTTON_PRIMARY, (int)move_x, (int)move_y, move_time);
+        }
+    } else if (strcmp(action, "state")) return -1;
+    return (gtk_window_is_maximized(window) ? 1 : 0) | (is_fullscreen() ? 2 : 0);
 }
 
 static void window_destroyed(GtkWidget *widget, gpointer unused)
@@ -401,6 +457,15 @@ void inkrail_error(const char *text)
     if (!window || smoke_dir) return;
     GtkWidget *dialog = gtk_message_dialog_new(window, GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
                                               GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, "%s", text);
+    gtk_dialog_run(GTK_DIALOG(dialog));
+    gtk_widget_destroy(dialog);
+}
+
+void inkrail_startup_error(const char *text)
+{
+    if (!gtk_init_check(NULL, NULL)) return;
+    GtkWidget *dialog = gtk_message_dialog_new(NULL, GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, "%s", text);
+    gtk_window_set_title(GTK_WINDOW(dialog), "Inkrail");
     gtk_dialog_run(GTK_DIALOG(dialog));
     gtk_widget_destroy(dialog);
 }
@@ -485,6 +550,10 @@ int inkrail_run(const char *ui_dir, const char *token, const char *automation_di
 
     window = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
     gtk_window_set_title(window, "Inkrail");
+    // The desk header draws the controls. Retain GTK's client-side resize edges.
+    GtkWidget *titlebar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_no_show_all(titlebar, TRUE);
+    gtk_window_set_titlebar(window, titlebar);
     gtk_window_set_default_size(window, 1080, 760);
     gtk_widget_set_size_request(GTK_WIDGET(window), 640, 480);
     g_autofree char *icon = g_build_filename(ui_dir, "assets", "AppIcon.png", NULL);
@@ -520,6 +589,7 @@ int inkrail_run(const char *ui_dir, const char *token, const char *automation_di
     g_signal_connect(window, "delete-event", G_CALLBACK(delete_window), NULL);
     g_signal_connect(window, "destroy", G_CALLBACK(window_destroyed), NULL);
     g_signal_connect(window, "key-press-event", G_CALLBACK(fullscreen_key), NULL);
+    g_signal_connect(window, "window-state-event", G_CALLBACK(window_state_changed), NULL);
     g_atomic_int_set(&running, TRUE);
     guint terminate = g_unix_signal_add(SIGTERM, terminate_session, NULL);
     guint interrupt = g_unix_signal_add(SIGINT, terminate_session, NULL);

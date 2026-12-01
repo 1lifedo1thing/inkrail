@@ -82,14 +82,31 @@ to check the library and upgrade paths.
 
 ## Build on Linux
 
-Build on Ubuntu 24.04 on an x86-64 or ARM64 machine with the .NET 10 SDK. From the repository root:
+On an x86-64 or ARM64 machine running Ubuntu 24.04, install the .NET 10 SDK and the native build tools, then run the build from the repository root.
 
 ```bash
-sudo apt-get install build-essential pkg-config python3 libwebkit2gtk-4.1-dev rpm
+sudo apt-get update
+sudo apt-get install dotnet-sdk-10.0 build-essential pkg-config python3 libwebkit2gtk-4.1-dev rpm
 bash packaging/linux/build.sh
 ```
 
-The build writes a portable archive, Debian package, and RPM for the host CPU to `dist/`. Set `INKRAIL_VERSION` to stamp a release version, such as `0.2.0`. Otherwise the build uses the last reachable release tag. GTK 3, WebKitGTK 4.1 (2.40+), GStreamer, and a graphical session are required to run the desk. See the bundled `START-HERE.txt` for portable installation.
+To build with Docker or Podman, run from the same checkout on a host with
+Linux containers enabled. The argument selects the package architecture.
+Cross-architecture builds need an engine configured to run that architecture
+through emulation. Docker also needs the Buildx plugin for these builds.
+
+```bash
+bash packaging/linux/build-container.sh x64
+bash packaging/linux/build-container.sh arm64
+```
+
+Use `all` to build both. The SDK publishes on the builder's native CPU and
+the target container compiles the GTK library. Append `--smoke` to launch
+the resulting app on Debian and Fedora before placing the packages in
+`dist/`. CI runs these GUI checks on a runner matching each package's CPU.
+Set `CONTAINER_ENGINE=docker` or `CONTAINER_ENGINE=podman` to select an engine.
+
+The build writes a portable archive, Debian package, and RPM for each selected CPU to `dist/`. Set `INKRAIL_VERSION` to stamp a release version, such as `0.2.0`. Otherwise the build uses the last reachable release tag. GTK 3, WebKitGTK 4.1 (2.40+), GStreamer, and a graphical session are required to run the desk. See the bundled `START-HERE.txt` for portable installation.
 
 The GTK host serves the shared editor and media from a private URI scheme. It uses a per-launch token for native requests, GTK file choosers, and WebKit's print-to-file backend for PDFs. Saves and library operations run off the GTK main thread. System packages install under `/opt/inkrail` and register a desktop entry.
 
@@ -98,17 +115,36 @@ To run the packaged editor checks on a headless Linux machine:
 ```bash
 sudo apt-get install xvfb xauth dbus-x11 poppler-utils gstreamer1.0-plugins-good python3-cryptography weston
 dotnet run --project packaging/windows/tests/StorageChecks.csproj -c Release
+dotnet run --project packaging/linux/tests/PreviewProfileChecks.csproj -c Release
 dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-package.sh dist/Inkrail-Linux-x64.tar.gz
 dbus-run-session -- bash packaging/linux/tests/check-wayland.sh dist/Inkrail-Linux-x64.tar.gz
 ```
 
 Use the arm64 archive on ARM64. The test drives the actual desk with a fresh profile and verifies its saved letters and exported files.
 
-After installing the matching `.deb`, install `openbox`, `wmctrl`, and `xdotool` to check real keyboard input and save on close. These commands use temporary profiles.
+To check the NVIDIA renderer, run the packaged test from a terminal in a real
+NVIDIA Wayland desktop session. This exercises the driver's rendering path
+that the software-rendered Weston checks cannot cover.
+
+```bash
+GDK_BACKEND=wayland bash packaging/linux/tests/check-package.sh dist/Inkrail-Linux-x64.tar.gz
+```
+
+After installing the matching `.deb`, install `openbox`, `wmctrl`, `xdotool`, and `x11-utils` to check real keyboard input, full screen and save on close. These commands use temporary profiles.
 
 ```bash
 dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-installed.sh
 dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-installed.sh --wayland
+```
+
+To exercise the packages in clean Debian 13 and Fedora 44 containers,
+substitute the architecture you built in the commands below. These checks
+launch the desk, export a PDF and reopen saved writing.
+
+```bash
+bash packaging/linux/tests/check-distro.sh debian x64
+bash packaging/linux/tests/check-distro.sh fedora x64
+bash packaging/linux/tests/check-user-install.sh dist/Inkrail-Linux-x64.tar.gz
 ```
 
 ## GitHub release files

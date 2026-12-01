@@ -21,6 +21,9 @@ internal static class GtkHost
     [DllImport(Library, EntryPoint = "inkrail_run")]
     internal static extern int Run(string ui, string token, string? smokeDir, Request receive, Signal close);
 
+    [DllImport(Library, EntryPoint = "inkrail_startup_error")]
+    internal static extern void StartupError(string message);
+
     [DllImport(Library, EntryPoint = "inkrail_eval")]
     internal static extern void Evaluate(string script);
 
@@ -38,6 +41,9 @@ internal static class GtkHost
 
     [DllImport(Library, EntryPoint = "inkrail_reveal")]
     internal static extern int Reveal(string path);
+
+    [DllImport(Library, EntryPoint = "inkrail_window_action")]
+    internal static extern int WindowAction(string action);
 
     [DllImport(Library, EntryPoint = "inkrail_print")]
     internal static extern void Print(string path, double width, double height, PrintFinished finished);

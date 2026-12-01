@@ -35,6 +35,12 @@ function field(selector, value, eventName = 'input') {
     input.dispatchEvent(new Event(eventName, {bubbles: true}));
 }
 
+const windowControls = query('#desk .s-window[role="group"][aria-label="Window"]');
+check(windowControls?.querySelector('button[aria-label="Minimize"]') &&
+    windowControls.querySelector('button[aria-label="Maximize"], button[aria-label="Restore window"]') &&
+    windowControls.querySelector('button[aria-label="Close window"]'), 'Missing accessible window controls');
+check(query('#commands [data-command="fullscreen"]')?.textContent.includes('F11'), 'Missing full-screen command');
+
 const font = await document.fonts.load('bold 20px "Inkrail Courier Prime"');
 check(font.length && font.every(face => face.status === 'loaded'), 'Bundled typeface did not load');
 const sample = await fetch(new URL('assets/key-1.wav', document.baseURI));
@@ -46,7 +52,13 @@ command('import');
 await until(() => editor.textContent.includes('Imported on Linux.'), 'native Markdown import');
 command('new');
 await until(() => query('.s-count').textContent === '0', 'empty new letter');
-type('Inkrail on Linux');
+type('Inkrail on ');
+// Simulate WebKit removing a paragraph in a native edit that bypasses beforeinput.
+editor.firstElementChild.remove();
+editor.dispatchEvent(new InputEvent('input', {bubbles: true, inputType: 'deleteContentBackward'}));
+check(editor.textContent === 'Inkrail on ', 'Native input lost the rendered line');
+type('Linux');
+check(editor.textContent === 'Inkrail on Linux', 'Native input lost the writing caret');
 editor.dispatchEvent(new KeyboardEvent('keydown', {key: 'a', ctrlKey: true, bubbles: true, cancelable: true}));
 toolbar('bold');
 toolbar('seal');
