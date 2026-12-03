@@ -150,27 +150,4 @@
       if (feedback) feedback.textContent = copied ? button.dataset.copyPath + ' path copied.' : 'Select the path to copy it.';
     });
   });
-
-  // Keep the releases page as the fallback until this edition's asset exists.
-  const version = document.querySelector('[data-release-version]').textContent.trim();
-  const repository = 'Aaryanverma/inkrail';
-  const controller = new AbortController();
-  const fetchTimeout = setTimeout(() => controller.abort(), 6500);
-  fetch('https://api.github.com/repos/' + repository + '/releases/tags/' + encodeURIComponent(version), {
-    headers: { Accept: 'application/vnd.github+json' }, signal: controller.signal
-  })
-    .then(response => response.ok ? response.json() : null)
-    .then(release => {
-      if (!release || release.draft || release.prerelease || release.tag_name !== version) return;
-      const uploaded = new Set(release.assets.filter(asset => asset.state === 'uploaded').map(asset => asset.name));
-      document.querySelectorAll('[data-asset]').forEach(link => {
-        const filename = link.dataset.asset;
-        if (uploaded.has(filename)) {
-          link.href = 'https://github.com/' + repository + '/releases/download/' +
-            encodeURIComponent(version) + '/' + encodeURIComponent(filename);
-        }
-      });
-    })
-    .catch(() => { /* Keep the release chooser when GitHub is unavailable. */ })
-    .finally(() => clearTimeout(fetchTimeout));
 })();
