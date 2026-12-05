@@ -2,7 +2,7 @@
   <img src="Sources/Inkrail/Resources/AppIcon.png" width="88" alt="Inkrail icon" />
   <h1>Inkrail</h1>
   <p><em>Paper, ink, and a little room to write.</em></p>
-  <p>An offline typewriter for letters worth keeping. Write on textured paper and, when the words feel right, press your initials into wax.</p>
+  <p>An offline typewriter for letters worth keeping. Choose your paper and ink, press your initials into wax, and send a letter your reader can unfold.</p>
   <p><a href="#install">Install Inkrail</a> · <a href="https://aaryanverma.github.io/inkrail/">Project Homepage</a></p>
 </div>
 
@@ -183,7 +183,7 @@ Choose a format from the export button on the paper. You can also use the **File
 - **Export Letter as PDF…** preserves the stationery, formatting, and any wax seal for printing.
 - **Export Markdown…** keeps the formatting and seal so you can import the letter on another computer running Inkrail.
 - **Export Text…** saves a plain-text copy.
-- **Export Interactive Letter** (added after v0.1.2) creates a self-contained HTML envelope. Send the file and the reader can open it in a browser and click the seal to unfold the letter offline. To protect the letter, select **Require a password** and share the passphrase separately. You can export the original again with a new passphrase.
+- **Export Interactive Letter** creates a self-contained HTML envelope. Send the file and the reader can open it in a browser and click the seal to unfold the letter offline. To protect the letter, select **Require a password** and share the passphrase separately. You can export the original again with a new passphrase.
 
 ## Your letters
 

@@ -2,6 +2,28 @@
 (() => {
   'use strict';
 
+  async function showLinuxDownloadCount() {
+    const count = document.getElementById('linux-download-count');
+    if (!count) return;
+    const linuxPackage = /^Inkrail-Linux-(x64|arm64)\.(deb|rpm|tar\.gz)$/i;
+    let url = 'https://api.github.com/repos/Aaryanverma/inkrail/releases?per_page=100';
+    let total = 0;
+    while (url) {
+      const response = await fetch(url);
+      if (!response.ok) return;
+      for (const release of await response.json()) {
+        for (const asset of release.assets) {
+          if (linuxPackage.test(asset.name)) total += asset.download_count;
+        }
+      }
+      url = response.headers.get('Link')?.match(/<([^>]+)>; rel="next"/)?.[1];
+    }
+    count.textContent = total.toLocaleString();
+    count.hidden = false;
+  }
+  // The badge still links to the packages when release statistics are unavailable.
+  showLinuxDownloadCount().catch(() => {});
+
   const MEDIA = 'https://raw.githubusercontent.com/Aaryanverma/inkrail/main/screenshots/';
   const images = {
     day: { file: 'inkrail-light-mode.png', alt: 'A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage', heroCaption: 'A welcome note on ivory paper.', galleryCaption: 'A sprig beside the page in daylight.' },
