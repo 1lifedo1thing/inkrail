@@ -8,7 +8,7 @@
 
 Watch the demo ↓
 <p align="center">
-  <a href="https://youtu.be/oanl6tyIvMo">
+  <a href="https://youtu.be/tyesSG0Abu8">
     <img src="screenshots/inkrail-light-mode.png" alt="Watch the Inkrail macOS demo" width="760">
   </a>
 </p>
